@@ -1,0 +1,280 @@
+import Dexie, { type Table } from "dexie";
+import { SAMPLE_FORMULAS, SAMPLE_SEED_VERSION } from "@/lib/sampleData";
+import type {
+  ClassLevel,
+  ExtractedFormulaDraft,
+  FormulaItem,
+  QuizSessionRecord,
+  SheetPageRecord,
+  UserStreakMeta,
+} from "@/lib/types";
+
+interface MetaEntry {
+  key: string;
+  value: string;
+}
+
+class JeeFormulaVaultDB extends Dexie {
+  formulas!: Table<FormulaItem, string>;
+  sheets!: Table<SheetPageRecord, string>;
+  quizSessions!: Table<QuizSessionRecord, string>;
+  meta!: Table<MetaEntry, string>;
+
+  constructor() {
+    super("jee-formula-vault-db");
+    this.version(1).stores({
+      formulas:
+        "id, chapter, classLevel, starred, inMistakeVault, lastAttemptAt, createdAt",
+      sheets: "id, name, pageNumber, createdAt",
+      quizSessions: "id, mode, completedAt",
+      meta: "key",
+    });
+  }
+}
+
+export const db = new JeeFormulaVaultDB();
+
+const STREAK_STORAGE_KEY = "jfv_streak_v1";
+
+function getLocalDateKey(date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function isFormulaMastered(formula: FormulaItem): boolean {
+  if (formula.inMistakeVault) return false;
+  if (formula.correctStreak >= 2) return true;
+  return formula.timesSeen >= 1 && formula.timesCorrect >= 1 && formula.mistakeCount === 0;
+}
+
+export function getStreakMeta(): UserStreakMeta {
+  if (typeof window === "undefined") {
+    return { streakDays: 0, lastPracticeDate: null, todayCount: 0 };
+  }
+  try {
+    const raw = window.localStorage.getItem(STREAK_STORAGE_KEY);
+    if (!raw) return { streakDays: 0, lastPracticeDate: null, todayCount: 0 };
+    const parsed = JSON.parse(raw) as UserStreakMeta;
+    const today = getLocalDateKey();
+    const yesterdayDate = new Date();
+    yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+    const yesterday = getLocalDateKey(yesterdayDate);
+
+    if (
+      parsed.lastPracticeDate &&
+      parsed.lastPracticeDate !== today &&
+      parsed.lastPracticeDate !== yesterday
+    ) {
+      return { streakDays: 0, lastPracticeDate: parsed.lastPracticeDate, todayCount: 0 };
+    }
+    return {
+      streakDays: parsed.streakDays || 0,
+      lastPracticeDate: parsed.lastPracticeDate || null,
+      todayCount: parsed.lastPracticeDate === today ? parsed.todayCount || 0 : 0,
+    };
+  } catch {
+    return { streakDays: 0, lastPracticeDate: null, todayCount: 0 };
+  }
+}
+
+export function bumpPracticeStreak(incrementQuestions = 1): UserStreakMeta {
+  if (typeof window === "undefined") {
+    return { streakDays: 0, lastPracticeDate: null, todayCount: 0 };
+  }
+  const current = getStreakMeta();
+  const today = getLocalDateKey();
+  const yesterdayDate = new Date();
+  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+  const yesterday = getLocalDateKey(yesterdayDate);
+
+  let nextStreak = current.streakDays;
+  let nextTodayCount = current.todayCount;
+
+  if (current.lastPracticeDate === today) {
+    nextTodayCount += incrementQuestions;
+    if (nextStreak === 0) nextStreak = 1;
+  } else if (current.lastPracticeDate === yesterday) {
+    nextStreak = Math.max(1, current.streakDays + 1);
+    nextTodayCount = incrementQuestions;
+  } else {
+    nextStreak = 1;
+    nextTodayCount = incrementQuestions;
+  }
+
+  const next: UserStreakMeta = {
+    streakDays: nextStreak,
+    lastPracticeDate: today,
+    todayCount: nextTodayCount,
+  };
+  try {
+    window.localStorage.setItem(STREAK_STORAGE_KEY, JSON.stringify(next));
+    window.dispatchEvent(new Event("jfv-stats-updated"));
+  } catch {
+    // ignore storage quota errors
+  }
+  return next;
+}
+
+let seedPromise: Promise<void> | null = null;
+
+export async function ensureDatabaseSeeded(): Promise<void> {
+  if (typeof window === "undefined") return;
+  if (seedPromise) return seedPromise;
+
+  seedPromise = (async () => {
+    try {
+      const existingVersion = await db.meta.get("seedVersion");
+      const currentCount = await db.formulas.count();
+
+      if (currentCount === 0) {
+        await db.formulas.bulkPut(SAMPLE_FORMULAS);
+        await db.meta.put({ key: "seedVersion", value: SAMPLE_SEED_VERSION });
+        return;
+      }
+
+      if (existingVersion?.value !== SAMPLE_SEED_VERSION) {
+        const allExisting = await db.formulas.toArray();
+        const statsByKey = new Map(
+          allExisting.map((f) => [
+            `${f.chapter}::${f.topic}`,
+            {
+              starred: f.starred,
+              timesSeen: f.timesSeen,
+              timesCorrect: f.timesCorrect,
+              correctStreak: f.correctStreak,
+              mistakeCount: f.mistakeCount,
+              inMistakeVault: f.inMistakeVault,
+              lastAttemptAt: f.lastAttemptAt,
+            },
+          ])
+        );
+        const oldSampleIds = allExisting
+          .filter((f) => f.isDefaultSample !== false)
+          .map((f) => f.id);
+        if (oldSampleIds.length > 0) {
+          await db.formulas.bulkDelete(oldSampleIds);
+        }
+        const mergedSamples = SAMPLE_FORMULAS.map((sample) => {
+          const prevStats = statsByKey.get(`${sample.chapter}::${sample.topic}`);
+          return prevStats ? { ...sample, ...prevStats } : sample;
+        });
+        await db.formulas.bulkPut(mergedSamples);
+        await db.meta.put({ key: "seedVersion", value: SAMPLE_SEED_VERSION });
+      }
+    } catch (err) {
+      console.error("Failed seeding formula vault:", err);
+    }
+  })();
+
+  return seedPromise;
+}
+
+export async function restoreDefaultEdunitiDeck(): Promise<number> {
+  const existingMap = new Map(
+    (await db.formulas.toArray()).map((item) => [item.id, item])
+  );
+  let restored = 0;
+  const toPut: FormulaItem[] = [];
+  for (const sample of SAMPLE_FORMULAS) {
+    if (!existingMap.has(sample.id)) {
+      toPut.push(sample);
+      restored++;
+    }
+  }
+  if (toPut.length > 0) {
+    await db.formulas.bulkPut(toPut);
+  }
+  await db.meta.put({ key: "seedVersion", value: SAMPLE_SEED_VERSION });
+  window.dispatchEvent(new Event("jfv-stats-updated"));
+  return restored;
+}
+
+export async function recordFormulaAttempt(
+  formulaId: string,
+  isCorrect: boolean
+): Promise<FormulaItem | undefined> {
+  const item = await db.formulas.get(formulaId);
+  if (!item) return undefined;
+
+  const now = Date.now();
+  const nextStreak = isCorrect ? (item.correctStreak || 0) + 1 : 0;
+  // Automatic Mistake Vault: added on wrong answer; cleared once answered right twice in a row.
+  const nextInMistakeVault = !isCorrect
+    ? true
+    : item.inMistakeVault
+    ? nextStreak < 2
+    : false;
+
+  const updated: FormulaItem = {
+    ...item,
+    timesSeen: (item.timesSeen || 0) + 1,
+    timesCorrect: (item.timesCorrect || 0) + (isCorrect ? 1 : 0),
+    correctStreak: nextStreak,
+    mistakeCount: (item.mistakeCount || 0) + (isCorrect ? 0 : 1),
+    inMistakeVault: nextInMistakeVault,
+    lastAttemptAt: now,
+  };
+
+  await db.formulas.put(updated);
+  bumpPracticeStreak(1);
+  return updated;
+}
+
+export async function toggleFormulaStar(formulaId: string): Promise<boolean> {
+  const item = await db.formulas.get(formulaId);
+  if (!item) return false;
+  const nextStarred = !item.starred;
+  await db.formulas.update(formulaId, { starred: nextStarred });
+  return nextStarred;
+}
+
+export async function saveExtractedDrafts(
+  drafts: ExtractedFormulaDraft[]
+): Promise<number> {
+  const approved = drafts.filter((d) => d.selected && d.correctFormulaLatex.trim());
+  if (approved.length === 0) return 0;
+
+  const now = Date.now();
+  const items: FormulaItem[] = approved.map((d, idx) => ({
+    id: `custom-${now}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
+    chapter: d.chapter.trim() || "Custom Physics",
+    classLevel: (d.classLevel || "Custom") as ClassLevel,
+    topic: d.topic.trim() || "Formula Card",
+    question: d.question.trim() || "Recall the formula from your uploaded sheet:",
+    correctFormulaLatex: d.correctFormulaLatex.trim(),
+    distractorsLatex: [
+      d.distractorsLatex[0]?.trim() || "0",
+      d.distractorsLatex[1]?.trim() || "1",
+      d.distractorsLatex[2]?.trim() || "2",
+    ],
+    conditionNote: d.conditionNote.trim(),
+    croppedImage: d.croppedImage,
+    sourceSheetName: d.sourceSheetName,
+    sourcePage: d.sourcePage,
+    starred: false,
+    timesSeen: 0,
+    timesCorrect: 0,
+    correctStreak: 0,
+    mistakeCount: 0,
+    inMistakeVault: false,
+    createdAt: now + idx,
+    isDefaultSample: false,
+  }));
+
+  await db.formulas.bulkPut(items);
+  window.dispatchEvent(new Event("jfv-stats-updated"));
+  return items.length;
+}
+
+export async function saveQuizSession(session: QuizSessionRecord): Promise<void> {
+  await db.quizSessions.put(session);
+  window.dispatchEvent(new Event("jfv-stats-updated"));
+}
+
+export async function saveUploadedSheetPage(
+  page: SheetPageRecord
+): Promise<void> {
+  await db.sheets.put(page);
+}
