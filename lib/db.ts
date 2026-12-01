@@ -278,3 +278,16 @@ export async function saveUploadedSheetPage(
 ): Promise<void> {
   await db.sheets.put(page);
 }
+
+export async function deleteFormulas(ids: string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  await db.formulas.bulkDelete(ids);
+  window.dispatchEvent(new Event("jfv-stats-updated"));
+  return ids.length;
+}
+
+export async function restoreFormulas(items: FormulaItem[]): Promise<void> {
+  if (items.length === 0) return;
+  await db.formulas.bulkPut(items);
+  window.dispatchEvent(new Event("jfv-stats-updated"));
+}

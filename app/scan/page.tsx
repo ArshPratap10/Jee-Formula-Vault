@@ -428,15 +428,18 @@ export default function ScanPage() {
     serverEnvStatus.geminiConfigured || serverEnvStatus.openaiConfigured;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
+    <div className="mx-auto max-w-6xl px-4 py-7 sm:px-6 lg:py-9">
       {/* Header & Provider Status */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-4 border-b border-white/[0.08] pb-6 sm:flex-row sm:items-end">
         <div>
-          <h1 className="font-[family-name:var(--font-space)] text-2xl font-bold text-white sm:text-3xl">
+          <p className="font-[family-name:var(--font-jetbrains)] text-[11px] uppercase tracking-[0.18em] text-[#e2a93b]">
+            Screenshot &amp; PDF Cropper
+          </p>
+          <h1 className="mt-1.5 font-[family-name:var(--font-serif)] text-3xl font-medium tracking-tight text-[#f4f4f0]">
             Custom Sheet Cropper
           </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            All Eduniti Class 11th &amp; 12th formulas are already loaded. Use this page anytime to paste (<kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-slate-200">Ctrl+V</kbd>) or crop extra sheets into custom cards.
+          <p className="mt-1.5 text-sm text-zinc-400">
+            All Eduniti Class 11th &amp; 12th formulas are already loaded. Use this page anytime to paste (<kbd className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-xs text-zinc-200">Ctrl+V</kbd>) or crop extra sheets into custom cards.
           </p>
         </div>
 
@@ -444,10 +447,10 @@ export default function ScanPage() {
           <button
             type="button"
             onClick={() => setShowKeyPanel((v) => !v)}
-            className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
               anyServerKeyConfigured || customApiKey.trim()
-                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200"
-                : "border-amber-500/40 bg-amber-500/10 text-amber-200"
+                ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-200"
+                : "border-amber-400/35 bg-amber-400/10 text-amber-200"
             }`}
           >
             <KeyRound className="h-3.5 w-3.5" />
@@ -464,10 +467,10 @@ export default function ScanPage() {
 
       {/* Optional In-Session API Key Override */}
       {showKeyPanel && (
-        <div className="animate-reveal mt-4 rounded-2xl border border-slate-700/80 bg-slate-900/90 p-4">
+        <div className="animate-reveal mt-4 rounded-xl border border-white/[0.1] bg-[#111114] p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div>
-              <label className="block text-xs font-semibold text-slate-300">
+              <label className="block text-xs font-medium text-zinc-300">
                 Vision Provider
               </label>
               <select
@@ -475,14 +478,14 @@ export default function ScanPage() {
                 onChange={(e) =>
                   setCustomProvider(e.target.value as "gemini" | "openai")
                 }
-                className="mt-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100"
+                className="mt-1 rounded-lg border border-white/[0.1] bg-[#0c0c0e] px-3 py-2 text-xs text-zinc-100"
               >
                 <option value="gemini">Google Gemini Vision</option>
                 <option value="openai">OpenAI Vision (GPT-4o-mini)</option>
               </select>
             </div>
             <div className="flex-1">
-              <label className="block text-xs font-semibold text-slate-300">
+              <label className="block text-xs font-medium text-zinc-300">
                 Optional Session API Key (or set `GEMINI_API_KEY` / `OPENAI_API_KEY` in `.env.local`)
               </label>
               <input
@@ -490,13 +493,13 @@ export default function ScanPage() {
                 value={customApiKey}
                 onChange={(e) => setCustomApiKey(e.target.value)}
                 placeholder="Paste API key for live OCR extraction..."
-                className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500"
+                className="mt-1 w-full rounded-lg border border-white/[0.1] bg-[#0c0c0e] px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500"
               />
             </div>
             <button
               type="button"
               onClick={() => setShowKeyPanel(false)}
-              className="rounded-xl bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+              className="rounded-lg bg-[#f4f1ea] px-4 py-2 text-xs font-semibold text-[#09090b] hover:bg-white cursor-pointer"
             >
               Done
             </button>
@@ -513,20 +516,20 @@ export default function ScanPage() {
             void handleFiles(e.dataTransfer.files);
           }
         }}
-        className="mt-5 rounded-3xl border border-dashed border-indigo-500/40 bg-slate-900/60 p-5 transition hover:border-indigo-400/70"
+        className="mt-5 rounded-xl border border-dashed border-white/[0.18] bg-[#111114] p-5 transition-colors hover:border-amber-400/50"
       >
         <div className="flex flex-col items-start justify-between gap-4 lg:flex-row lg:items-center">
           <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-300">
-              <UploadCloud className="h-6 w-6" />
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-amber-400/25 bg-amber-400/10 text-[#e2a93b]">
+              <UploadCloud className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-sm font-semibold text-white">
+              <div className="text-sm font-medium text-white">
                 Drop Multi-Page PDF or Formula Sheet Image
               </div>
-              <div className="text-xs text-slate-400">
+              <div className="text-xs text-zinc-400">
                 Works offline in your browser with Eduniti PDFs, handwritten photos, or{" "}
-                <span className="text-cyan-300">Ctrl+V</span> screenshots.
+                <span className="text-[#e2a93b]">Ctrl+V</span> screenshots.
               </div>
             </div>
           </div>
@@ -546,7 +549,7 @@ export default function ScanPage() {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-400"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#f4f1ea] px-4 py-2 text-xs font-semibold text-[#09090b] transition-colors hover:bg-white cursor-pointer"
             >
               <FileText className="h-4 w-4" />
               Choose PDF / Image
@@ -554,7 +557,7 @@ export default function ScanPage() {
             <button
               type="button"
               onClick={() => void handlePasteButton()}
-              className="inline-flex items-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3.5 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+              className="inline-flex items-center gap-2 rounded-lg border border-amber-400/35 bg-amber-400/12 px-3.5 py-2 text-xs font-medium text-amber-200 transition-colors hover:bg-amber-400/20 cursor-pointer"
             >
               <ClipboardPaste className="h-4 w-4" />
               Paste Screenshot
@@ -569,9 +572,9 @@ export default function ScanPage() {
                   "11th"
                 )
               }
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#0c0c0e] px-3 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-white/[0.2] cursor-pointer"
             >
-              <ImageIcon className="h-3.5 w-3.5 text-indigo-300" />
+              <ImageIcon className="h-3.5 w-3.5 text-[#e2a93b]" />
               Sample: Rotation
             </button>
             <button
@@ -584,18 +587,18 @@ export default function ScanPage() {
                   "12th"
                 )
               }
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#0c0c0e] px-3 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-white/[0.2] cursor-pointer"
             >
-              <ImageIcon className="h-3.5 w-3.5 text-cyan-300" />
+              <ImageIcon className="h-3.5 w-3.5 text-[#e2a93b]" />
               Sample: Electrostatics
             </button>
           </div>
         </div>
 
         {/* Chapter & Class Hint Row */}
-        <div className="mt-4 grid grid-cols-1 gap-3 border-t border-slate-800/80 pt-4 sm:grid-cols-3">
+        <div className="mt-4 grid grid-cols-1 gap-3 border-t border-white/[0.08] pt-4 sm:grid-cols-3">
           <div>
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-400">
               Chapter Hint (Optional)
             </label>
             <input
@@ -603,7 +606,7 @@ export default function ScanPage() {
               value={chapterHint}
               onChange={(e) => setChapterHint(e.target.value)}
               placeholder="Auto-detect or type chapter name..."
-              className="mt-1 w-full rounded-xl border border-slate-800 bg-slate-950/80 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-indigo-400 focus:outline-none"
+              className="mt-1 w-full rounded-lg border border-white/[0.1] bg-[#0c0c0e] px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-amber-400/50 focus:outline-none"
             />
             <datalist id="known-chapters-list">
               {knownChapters.map((ch) => (
@@ -613,13 +616,13 @@ export default function ScanPage() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-400">
               Class Level Tag
             </label>
             <select
               value={classHint}
               onChange={(e) => setClassHint(e.target.value as ClassLevel)}
-              className="mt-1 w-full rounded-xl border border-slate-800 bg-slate-950/80 px-3 py-2 text-xs text-slate-100 focus:border-indigo-400 focus:outline-none"
+              className="mt-1 w-full rounded-lg border border-white/[0.1] bg-[#0c0c0e] px-3 py-2 text-xs text-zinc-100 focus:border-amber-400/50 focus:outline-none"
             >
               <option value="11th">Class 11th</option>
               <option value="12th">Class 12th</option>
@@ -629,7 +632,7 @@ export default function ScanPage() {
 
           {pdfDoc && (
             <div>
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-400">
                 PDF Page Navigation ({pdfTotalPages} pages)
               </label>
               <div className="mt-1 flex items-center gap-1.5">
@@ -637,7 +640,7 @@ export default function ScanPage() {
                   type="button"
                   disabled={pdfBusy || pdfCurrentPage <= 1}
                   onClick={() => void jumpToPdfPage(pdfDoc, pdfCurrentPage - 1, pdfName)}
-                  className="rounded-lg border border-slate-800 bg-slate-950 p-2 text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+                  className="rounded-lg border border-white/[0.1] bg-[#0c0c0e] p-2 text-zinc-300 hover:border-white/[0.2] disabled:opacity-40 cursor-pointer"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                 </button>
@@ -655,12 +658,12 @@ export default function ScanPage() {
                     max={pdfTotalPages}
                     value={pdfJumpInput}
                     onChange={(e) => setPdfJumpInput(e.target.value)}
-                    className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 font-[family-name:var(--font-jetbrains)] text-xs text-slate-100"
+                    className="w-full rounded-lg border border-white/[0.1] bg-[#0c0c0e] px-2.5 py-1.5 font-[family-name:var(--font-jetbrains)] text-xs text-zinc-100"
                   />
                   <button
                     type="submit"
                     disabled={pdfBusy}
-                    className="rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+                    className="rounded-lg bg-white/[0.08] px-2.5 py-1.5 text-xs font-semibold text-zinc-200 hover:bg-white/[0.15] cursor-pointer"
                   >
                     Go
                   </button>
@@ -669,7 +672,7 @@ export default function ScanPage() {
                   type="button"
                   disabled={pdfBusy || pdfCurrentPage >= pdfTotalPages}
                   onClick={() => void jumpToPdfPage(pdfDoc, pdfCurrentPage + 1, pdfName)}
-                  className="rounded-lg border border-slate-800 bg-slate-950 p-2 text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+                  className="rounded-lg border border-white/[0.1] bg-[#0c0c0e] p-2 text-zinc-300 hover:border-white/[0.2] disabled:opacity-40 cursor-pointer"
                 >
                   <ChevronRight className="h-3.5 w-3.5" />
                 </button>
@@ -682,12 +685,12 @@ export default function ScanPage() {
       {/* Status Banner */}
       {statusBanner && (
         <div
-          className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-medium ${
+          className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-medium ${
             statusBanner.type === "error"
-              ? "border-rose-500/40 bg-rose-500/15 text-rose-200"
+              ? "border-rose-500/35 bg-rose-500/12 text-rose-200"
               : statusBanner.type === "success"
-              ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200"
-              : "border-indigo-500/40 bg-indigo-500/15 text-indigo-200"
+              ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-200"
+              : "border-amber-400/30 bg-amber-400/10 text-amber-100"
           }`}
         >
           <div className="flex items-center gap-2">
@@ -696,7 +699,7 @@ export default function ScanPage() {
             ) : statusBanner.type === "success" ? (
               <CheckCircle2 className="h-4 w-4 shrink-0" />
             ) : (
-              <Sparkles className="h-4 w-4 shrink-0" />
+              <Sparkles className="h-4 w-4 shrink-0 text-[#e2a93b]" />
             )}
             <span>{statusBanner.text}</span>
           </div>
@@ -704,7 +707,7 @@ export default function ScanPage() {
             <div className="flex items-center gap-2">
               <Link
                 href="/vault"
-                className="rounded-lg bg-emerald-500 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-400"
+                className="rounded-lg bg-emerald-500 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-400 cursor-pointer"
               >
                 Open Vault &rarr;
               </Link>
@@ -721,10 +724,10 @@ export default function ScanPage() {
               key={pg.id}
               type="button"
               onClick={() => setActivePageIdx(idx)}
-              className={`shrink-0 overflow-hidden rounded-xl border p-1 transition ${
+              className={`shrink-0 overflow-hidden rounded-lg border p-1 transition cursor-pointer ${
                 idx === activePageIdx
-                  ? "border-indigo-400 bg-indigo-500/20"
-                  : "border-slate-800 bg-slate-900 opacity-70 hover:opacity-100"
+                  ? "border-[#e2a93b] bg-amber-400/15"
+                  : "border-white/[0.08] bg-[#111114] opacity-70 hover:opacity-100"
               }`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -757,12 +760,12 @@ export default function ScanPage() {
       <section className="mt-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <Layers className="h-5 w-5 text-indigo-400" />
+            <Layers className="h-5 w-5 text-[#e2a93b]" />
             <div>
-              <h2 className="font-[family-name:var(--font-space)] text-lg font-bold text-white">
+              <h2 className="font-[family-name:var(--font-serif)] text-xl font-medium text-[#f4f4f0]">
                 Review &amp; Edit Extracted Formulas ({drafts.length})
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-zinc-400">
                 Edit LaTeX equations with live KaTeX preview, tweak distractors, or attach snippets before saving.
               </p>
             </div>
@@ -787,7 +790,7 @@ export default function ScanPage() {
                   ...prev,
                 ])
               }
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#111114] px-3 py-2 text-xs font-medium text-zinc-200 hover:border-white/[0.2] cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               Add Blank Card
@@ -797,7 +800,7 @@ export default function ScanPage() {
               type="button"
               disabled={selectedDraftCount === 0}
               onClick={() => void handleSaveApproved()}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#f4f1ea] px-4 py-2 text-xs font-semibold text-[#09090b] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
             >
               <Save className="h-4 w-4" />
               Save Approved to Vault ({selectedDraftCount})
@@ -806,23 +809,23 @@ export default function ScanPage() {
         </div>
 
         {drafts.length === 0 ? (
-          <div className="mt-4 rounded-2xl border border-slate-800/90 bg-slate-900/50 p-8 text-center text-xs text-slate-400">
+          <div className="mt-4 rounded-xl border border-white/[0.08] bg-[#111114] p-8 text-center text-xs text-zinc-400">
             No pending extracted formulas yet. Load a PDF/image or sample sheet above, drag a box around any formula, and click{" "}
-            <strong className="text-indigo-300">Crop &amp; AI Extract</strong> or{" "}
-            <strong className="text-cyan-300">Save Crop as Card</strong>.
+            <strong className="text-[#f4f1ea]">Crop &amp; AI Extract</strong> or{" "}
+            <strong className="text-[#e2a93b]">Save Crop as Card</strong>.
           </div>
         ) : (
           <div className="mt-4 space-y-4">
             {drafts.map((draft, idx) => (
               <div
                 key={draft.tempId}
-                className={`rounded-2xl border p-4 transition ${
+                className={`rounded-xl border p-4 transition-colors ${
                   draft.selected
-                    ? "border-indigo-500/40 bg-slate-900/90"
-                    : "border-slate-800 bg-slate-900/40 opacity-60"
+                    ? "border-amber-400/35 bg-[#111114]"
+                    : "border-white/[0.06] bg-[#111114]/50 opacity-60"
                 }`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
                   <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-white">
                     <input
                       type="checkbox"
@@ -830,7 +833,7 @@ export default function ScanPage() {
                       onChange={(e) =>
                         updateDraft(draft.tempId, { selected: e.target.checked })
                       }
-                      className="h-4 w-4 rounded accent-indigo-500"
+                      className="h-4 w-4 rounded accent-[#e2a93b]"
                     />
                     <span>Draft #{idx + 1}</span>
                   </label>

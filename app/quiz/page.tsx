@@ -14,6 +14,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  ArrowUpRight,
   CheckCircle2,
   Clock,
   Eye,
@@ -24,6 +25,7 @@ import {
   SkipForward,
   Sparkles,
   Star,
+  Trash2,
   Trophy,
   XCircle,
   ZoomIn,
@@ -32,6 +34,7 @@ import { ImageLightbox } from "@/components/ImageLightbox";
 import { MathFormula, RichMathText } from "@/components/MathFormula";
 import {
   db,
+  deleteFormulas,
   ensureDatabaseSeeded,
   isFormulaMastered,
   recordFormulaAttempt,
@@ -378,6 +381,36 @@ function QuizEngineInner() {
     );
   }, [currentIdx, currentQuestion]);
 
+  const handleRemoveCurrentQuestion = useCallback(async () => {
+    if (!currentQuestion) return;
+    const removedId = currentQuestion.formula.id;
+    await deleteFormulas([removedId]);
+    const nextQuestions = questions.filter((q) => q.formula.id !== removedId);
+    const nextResults = results.filter((r) => r.formulaId !== removedId);
+    setQuestions(nextQuestions);
+    setResults(nextResults);
+    if (nextQuestions.length === 0) {
+      return;
+    }
+    if (currentIdx >= nextQuestions.length) {
+      await finishAndSaveSession(nextResults);
+      return;
+    }
+    setStage("recall");
+    setSelectedIdx(null);
+    setLastOutcome(null);
+    setMistakeFeedback(null);
+    setTimeLeft(timerLimit);
+    questionStartRef.current = Date.now();
+  }, [
+    currentIdx,
+    currentQuestion,
+    finishAndSaveSession,
+    questions,
+    results,
+    timerLimit,
+  ]);
+
   // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -503,7 +536,7 @@ function QuizEngineInner() {
   if (loading) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-12">
-        <div className="h-72 animate-pulse rounded-2xl border border-slate-800 bg-[#0f1522]" />
+        <div className="h-72 animate-pulse rounded-xl border border-white/[0.08] bg-[#111114]" />
       </div>
     );
   }
@@ -511,12 +544,12 @@ function QuizEngineInner() {
   if (questions.length === 0) {
     return (
       <div className="mx-auto max-w-lg px-4 py-16 text-center">
-        <div className="rounded-2xl border border-slate-800 bg-[#0f1522] p-8">
-          <Sparkles className="mx-auto h-9 w-9 text-indigo-400" />
-          <h1 className="mt-4 font-[family-name:var(--font-space)] text-xl font-bold text-white">
+        <div className="rounded-xl border border-white/[0.08] bg-[#111114] p-8">
+          <Sparkles className="mx-auto h-9 w-9 text-[#e2a93b]" />
+          <h1 className="mt-4 font-[family-name:var(--font-serif)] text-2xl font-medium text-[#f4f4f0]">
             No formulas in this deck
           </h1>
-          <p className="mt-2 text-sm text-slate-400">
+          <p className="mt-2 text-sm text-zinc-400">
             {modeParam === "mistakes"
               ? "Your Mistake Vault is clear! Any formula you mark wrong or miss appears here."
               : modeParam === "starred"
@@ -525,9 +558,9 @@ function QuizEngineInner() {
           </p>
           <Link
             href="/"
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-400"
+            className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#f4f1ea] px-4 py-2.5 text-xs font-semibold text-[#09090b] transition-colors hover:bg-white cursor-pointer"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-3.5 w-3.5" />
             Back to Chapters
           </Link>
         </div>
@@ -539,17 +572,17 @@ function QuizEngineInner() {
     const missedIds = summaryStats.missedQuestions.map((m) => m.formula.id);
     return (
       <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-        <div className="animate-reveal rounded-2xl border border-slate-800 bg-[#0f1522] p-6 sm:p-8">
-          <div className="flex flex-col justify-between gap-4 border-b border-slate-800 pb-6 sm:flex-row sm:items-center">
+        <div className="animate-reveal rounded-xl border border-white/[0.08] bg-[#111114] p-6 sm:p-8">
+          <div className="flex flex-col justify-between gap-4 border-b border-white/[0.08] pb-6 sm:flex-row sm:items-center">
             <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-400 ring-1 ring-indigo-500/30">
-                <Trophy className="h-6 w-6" />
+              <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-amber-400/30 bg-amber-400/10 text-[#e2a93b]">
+                <Trophy className="h-5 w-5" />
               </div>
               <div>
-                <h1 className="font-[family-name:var(--font-space)] text-xl font-bold text-white sm:text-2xl">
+                <h1 className="font-[family-name:var(--font-serif)] text-2xl font-medium text-[#f4f4f0]">
                   Session Summary
                 </h1>
-                <p className="text-xs text-slate-400 sm:text-sm">
+                <p className="text-xs text-zinc-400 sm:text-sm tabular-nums">
                   {summaryStats.correct} / {summaryStats.answeredCount} answered correctly
                   {summaryStats.skippedCount > 0 &&
                     ` • ${summaryStats.skippedCount} skipped`}
@@ -569,7 +602,7 @@ function QuizEngineInner() {
                       )}&length=all&timer=${timerLimit}`
                     );
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-400"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-rose-400 cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Re-test Missed ({missedIds.length})
@@ -586,7 +619,7 @@ function QuizEngineInner() {
                       )}&length=all&timer=${timerLimit}`
                     );
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#0c0c0e] px-3.5 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-white/[0.2] cursor-pointer"
                 >
                   <SkipForward className="h-3.5 w-3.5" />
                   Practice Skipped ({summaryStats.skippedIds.length})
@@ -598,14 +631,14 @@ function QuizEngineInner() {
                   setLoading(true);
                   setRunKey((k) => k + 1);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/40 bg-indigo-500/15 px-3.5 py-2 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/25"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#f4f1ea] px-3.5 py-2 text-xs font-semibold text-[#09090b] transition-colors hover:bg-white cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Practice Again
               </button>
               <Link
                 href="/"
-                className="inline-flex items-center rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:text-white"
+                className="inline-flex items-center rounded-lg border border-white/[0.1] bg-[#0c0c0e] px-3.5 py-2 text-xs font-medium text-zinc-300 transition-colors hover:text-white cursor-pointer"
               >
                 Chapters
               </Link>
@@ -613,14 +646,16 @@ function QuizEngineInner() {
           </div>
 
           <div className="mt-5 grid grid-cols-3 gap-3">
-            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5">
-              <div className="text-[11px] text-slate-400">Accuracy</div>
+            <div className="rounded-lg border border-white/[0.07] bg-[#0c0c0e] p-3.5">
+              <div className="text-[11px] uppercase tracking-wider text-zinc-500">
+                Accuracy
+              </div>
               <div
-                className={`mt-1 font-[family-name:var(--font-jetbrains)] text-2xl font-bold ${
+                className={`mt-1 font-[family-name:var(--font-jetbrains)] text-2xl font-bold tabular-nums ${
                   summaryStats.accuracy >= 80
                     ? "text-emerald-400"
                     : summaryStats.accuracy >= 50
-                    ? "text-amber-300"
+                    ? "text-[#e2a93b]"
                     : "text-rose-400"
                 }`}
               >
@@ -629,15 +664,19 @@ function QuizEngineInner() {
                   : "—"}
               </div>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5">
-              <div className="text-[11px] text-slate-400">Avg Recall Time</div>
-              <div className="mt-1 font-[family-name:var(--font-jetbrains)] text-2xl font-bold text-sky-300">
+            <div className="rounded-lg border border-white/[0.07] bg-[#0c0c0e] p-3.5">
+              <div className="text-[11px] uppercase tracking-wider text-zinc-500">
+                Avg Recall Time
+              </div>
+              <div className="mt-1 font-[family-name:var(--font-jetbrains)] text-2xl font-bold text-zinc-100 tabular-nums">
                 {summaryStats.avgSec}s
               </div>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5">
-              <div className="text-[11px] text-slate-400">Missed</div>
-              <div className="mt-1 font-[family-name:var(--font-jetbrains)] text-2xl font-bold text-rose-300">
+            <div className="rounded-lg border border-white/[0.07] bg-[#0c0c0e] p-3.5">
+              <div className="text-[11px] uppercase tracking-wider text-zinc-500">
+                Missed
+              </div>
+              <div className="mt-1 font-[family-name:var(--font-jetbrains)] text-2xl font-bold text-rose-400 tabular-nums">
                 {missedIds.length}
               </div>
             </div>
@@ -645,29 +684,29 @@ function QuizEngineInner() {
 
           {summaryStats.breakdown.length > 0 && (
             <div className="mt-6 space-y-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                 Chapter Breakdown
               </h2>
               {summaryStats.breakdown.map((bd) => (
                 <div
                   key={bd.chapter}
-                  className="rounded-xl border border-slate-800/80 bg-slate-950/50 px-4 py-2.5"
+                  className="rounded-lg border border-white/[0.07] bg-[#0c0c0e] px-4 py-2.5"
                 >
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-200">
+                    <span className="font-medium text-zinc-200">
                       {bd.chapter}
                     </span>
-                    <span className="font-[family-name:var(--font-jetbrains)] text-slate-400">
+                    <span className="font-[family-name:var(--font-jetbrains)] text-zinc-400 tabular-nums">
                       {bd.correct}/{bd.total} ({bd.pct}%)
                     </span>
                   </div>
-                  <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-white/[0.06]">
                     <div
                       className={`h-full rounded-full ${
                         bd.pct >= 80
                           ? "bg-emerald-500"
                           : bd.pct >= 50
-                          ? "bg-amber-400"
+                          ? "bg-[#e2a93b]"
                           : "bg-rose-500"
                       }`}
                       style={{ width: `${bd.pct}%` }}
@@ -687,17 +726,17 @@ function QuizEngineInner() {
               {summaryStats.missedQuestions.map(({ formula }) => (
                 <div
                   key={formula.id}
-                  className="flex flex-col justify-between gap-4 rounded-xl border border-rose-500/25 bg-slate-950/60 p-4 sm:flex-row sm:items-center"
+                  className="flex flex-col justify-between gap-4 rounded-lg border border-rose-500/25 bg-[#0c0c0e] p-4 sm:flex-row sm:items-center"
                 >
                   <div className="flex-1">
-                    <div className="text-[11px] font-medium text-indigo-300">
+                    <div className="text-[11px] font-medium text-[#e2a93b]">
                       {formula.chapter} &bull;{" "}
-                      <span className="text-slate-400">{formula.topic}</span>
+                      <span className="text-zinc-400">{formula.topic}</span>
                     </div>
-                    <p className="mt-1 text-sm text-slate-200">
+                    <p className="mt-1 text-sm text-zinc-200">
                       <RichMathText text={formula.question} />
                     </p>
-                    <div className="mt-2 rounded-lg border border-emerald-500/25 bg-emerald-950/20 px-3 py-2 text-emerald-200">
+                    <div className="mt-2 rounded-lg border border-emerald-500/25 bg-emerald-950/15 px-3 py-2 text-emerald-100">
                       <MathFormula latex={formula.correctFormulaLatex} displayMode />
                     </div>
                   </div>
@@ -710,7 +749,7 @@ function QuizEngineInner() {
                           caption: `${formula.chapter} — ${formula.topic}`,
                         })
                       }
-                      className="shrink-0 overflow-hidden rounded-lg border border-slate-700 bg-white p-1"
+                      className="shrink-0 overflow-hidden rounded-lg border border-white/[0.15] bg-white p-1 cursor-pointer"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
@@ -747,23 +786,30 @@ function QuizEngineInner() {
         <div className="flex items-center gap-2">
           <Link
             href="/"
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-[#0f1522] px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:text-white"
+            className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#111114] px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:border-white/[0.18] hover:text-white cursor-pointer"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Chapters
           </Link>
-          <span className="rounded-lg bg-indigo-500/15 px-2.5 py-1 text-xs font-semibold text-indigo-300">
-            {currentQuestion.formula.chapter}
-          </span>
+          <Link
+            href={`/chapter?name=${encodeURIComponent(
+              currentQuestion.formula.chapter
+            )}`}
+            title="View all questions in this chapter"
+            className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#111114] px-2.5 py-1.5 text-xs font-medium text-[#e2a93b] transition-colors hover:border-amber-400/40 cursor-pointer"
+          >
+            <span>{currentQuestion.formula.chapter}</span>
+            <ArrowUpRight className="h-3 w-3 opacity-80" />
+          </Link>
         </div>
 
         <div className="flex items-center gap-2">
           {timerLimit > 0 && (
             <span
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-[family-name:var(--font-jetbrains)] text-xs font-semibold ${
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-[family-name:var(--font-jetbrains)] text-xs font-semibold tabular-nums ${
                 timeLeft <= 5 && stage !== "revealed"
                   ? "animate-pulse border-rose-500/60 bg-rose-500/20 text-rose-300"
-                  : "border-slate-800 bg-[#0f1522] text-sky-300"
+                  : "border-white/[0.08] bg-[#111114] text-zinc-200"
               }`}
             >
               <Clock className="h-3.5 w-3.5" />
@@ -771,7 +817,7 @@ function QuizEngineInner() {
             </span>
           )}
 
-          <span className="rounded-lg border border-slate-800 bg-[#0f1522] px-2.5 py-1 font-[family-name:var(--font-jetbrains)] text-xs font-medium text-slate-300">
+          <span className="rounded-lg border border-white/[0.08] bg-[#111114] px-2.5 py-1 font-[family-name:var(--font-jetbrains)] text-xs font-medium text-zinc-300 tabular-nums">
             {currentIdx + 1} / {questions.length}
           </span>
 
@@ -779,19 +825,29 @@ function QuizEngineInner() {
             type="button"
             onClick={() => void handleToggleStar()}
             title="Bookmark (S)"
-            className={`rounded-lg border p-1.5 transition ${
+            className={`rounded-lg border p-1.5 transition-colors cursor-pointer ${
               currentQuestion.formula.starred
-                ? "border-amber-500/50 bg-amber-500/15 text-amber-300"
-                : "border-slate-800 bg-[#0f1522] text-slate-400 hover:text-amber-200"
+                ? "border-amber-400/45 bg-amber-400/15 text-[#e2a93b]"
+                : "border-white/[0.08] bg-[#111114] text-zinc-400 hover:text-amber-200"
             }`}
           >
             <Star
               className={`h-4 w-4 ${
                 currentQuestion.formula.starred
-                  ? "fill-amber-400 text-amber-400"
+                  ? "fill-[#e2a93b] text-[#e2a93b]"
                   : ""
               }`}
             />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleRemoveCurrentQuestion()}
+            title="Remove this question from your Vault"
+            aria-label="Remove this question from your Vault"
+            className="rounded-lg border border-white/[0.08] bg-[#111114] p-1.5 text-zinc-400 transition-colors hover:border-rose-500/40 hover:bg-rose-500/15 hover:text-rose-400 cursor-pointer"
+          >
+            <Trash2 className="h-4 w-4" />
           </button>
 
           {stage !== "revealed" && (
@@ -799,7 +855,7 @@ function QuizEngineInner() {
               type="button"
               onClick={() => void handleSkipQuestion()}
               title="Skip to next question without answering (Shortcut: K)"
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-[#0f1522] px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:border-slate-700 hover:text-white"
+              className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#111114] px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:border-white/[0.18] hover:text-white cursor-pointer"
             >
               <span>Skip</span>
               <SkipForward className="h-3.5 w-3.5" />
@@ -809,46 +865,46 @@ function QuizEngineInner() {
       </div>
 
       {/* Progress Hairline */}
-      <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-slate-800/80">
+      <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-white/[0.06]">
         <div
-          className="h-full rounded-full bg-indigo-500 transition-all duration-300"
+          className="h-full rounded-full bg-[#e2a93b] transition-all duration-300"
           style={{ width: `${progressPct}%` }}
         />
       </div>
 
       {/* Main Active-Recall Card */}
-      <div className="mt-5 rounded-2xl border border-slate-800/90 bg-[#0f1522] p-5 shadow-xl sm:p-7">
+      <div className="mt-5 rounded-xl border border-white/[0.08] bg-[#111114] p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="font-medium text-slate-400">
+          <span className="font-[family-name:var(--font-jetbrains)] text-[11px] uppercase tracking-wider text-zinc-400">
             {currentQuestion.formula.topic}
           </span>
           {currentQuestion.formula.inMistakeVault && (
-            <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/15 px-2 py-0.5 font-[family-name:var(--font-jetbrains)] text-[10px] font-semibold text-rose-300">
+            <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/15 px-2 py-0.5 font-[family-name:var(--font-jetbrains)] text-[10px] font-semibold text-rose-300 tabular-nums">
               <ShieldAlert className="h-3 w-3" />
               Mistake Vault ({currentQuestion.formula.correctStreak}/2)
             </span>
           )}
         </div>
 
-        <h2 className="mt-3 font-[family-name:var(--font-space)] text-lg font-semibold leading-relaxed text-white sm:text-xl">
+        <h2 className="mt-3.5 font-[family-name:var(--font-serif)] text-xl font-medium leading-relaxed text-[#f4f4f0] sm:text-2xl">
           <RichMathText text={currentQuestion.formula.question} />
         </h2>
 
         {/* STAGE 1: RECALL PROMPT -> See Options | Mark it Wrong | Skip */}
         {stage === "recall" && (
-          <div className="mt-6 rounded-xl border border-slate-800/80 bg-slate-950/60 p-4 sm:p-5">
-            <p className="text-xs text-slate-400">
+          <div className="mt-6 rounded-lg border border-white/[0.07] bg-[#0c0c0e] p-4 sm:p-5">
+            <p className="text-xs text-zinc-400">
               Try recalling the formula in your head first, then choose how to proceed:
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={() => setStage("options")}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-400 sm:flex-initial"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#f4f1ea] px-5 py-2.5 text-sm font-semibold text-[#09090b] transition-colors hover:bg-white sm:flex-initial cursor-pointer"
               >
                 <Eye className="h-4 w-4" />
                 See Options
-                <kbd className="hidden rounded bg-indigo-600/80 px-1.5 py-0.5 font-mono text-[10px] sm:inline">
+                <kbd className="hidden rounded bg-black/10 px-1.5 py-0.5 font-mono text-[10px] text-zinc-700 sm:inline">
                   O
                 </kbd>
               </button>
@@ -856,7 +912,7 @@ function QuizEngineInner() {
               <button
                 type="button"
                 onClick={handleMarkWrong}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/15 px-5 py-3 text-sm font-semibold text-rose-200 transition hover:bg-rose-500/25 sm:flex-initial"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-rose-500/35 bg-rose-500/12 px-5 py-2.5 text-sm font-semibold text-rose-200 transition-colors hover:bg-rose-500/20 sm:flex-initial cursor-pointer"
               >
                 <XCircle className="h-4 w-4 text-rose-400" />
                 Mark it Wrong
@@ -868,7 +924,7 @@ function QuizEngineInner() {
               <button
                 type="button"
                 onClick={() => void handleSkipQuestion()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900 px-4 py-3 text-sm font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white sm:ml-auto"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#111114] px-4 py-2.5 text-sm font-medium text-zinc-300 transition-colors hover:border-white/[0.2] hover:text-white sm:ml-auto cursor-pointer"
               >
                 <span>Skip / Next</span>
                 <SkipForward className="h-4 w-4" />
@@ -877,7 +933,7 @@ function QuizEngineInner() {
           </div>
         )}
 
-        {/* STAGE 2 & 3: 4 OPTIONS (Shown after clicking "See Options", or kept visible when answered via options) */}
+        {/* STAGE 2 & 3: 4 OPTIONS */}
         {(stage === "options" ||
           (stage === "revealed" &&
             (lastOutcome === "correct" || lastOutcome === "wrong"))) && (
@@ -889,23 +945,23 @@ function QuizEngineInner() {
                 const isRight = opt.isCorrect;
 
                 let cardStyle =
-                  "border-slate-800 bg-slate-950/75 hover:border-indigo-400/60 hover:bg-indigo-950/20 cursor-pointer";
+                  "border-white/[0.08] bg-[#0c0c0e] hover:border-amber-400/50 hover:bg-[#141418] cursor-pointer";
                 let badgeStyle =
-                  "border-slate-700 bg-slate-900 text-slate-300";
+                  "border-white/[0.12] bg-[#111114] text-zinc-300";
 
                 if (isRevealed) {
                   if (isRight) {
                     cardStyle =
-                      "border-emerald-500/75 bg-emerald-500/12 cursor-default";
+                      "border-emerald-500/70 bg-emerald-500/10 cursor-default";
                     badgeStyle =
                       "border-emerald-400 bg-emerald-500 text-white";
                   } else if (isChosen && !isRight) {
                     cardStyle =
-                      "border-rose-500/75 bg-rose-500/12 cursor-default";
+                      "border-rose-500/70 bg-rose-500/10 cursor-default";
                     badgeStyle = "border-rose-400 bg-rose-500 text-white";
                   } else {
                     cardStyle =
-                      "border-slate-800/40 bg-slate-950/40 opacity-50 cursor-default";
+                      "border-white/[0.05] bg-[#0c0c0e]/50 opacity-45 cursor-default";
                   }
                 }
 
@@ -915,15 +971,15 @@ function QuizEngineInner() {
                     type="button"
                     disabled={isRevealed}
                     onClick={() => handleSelectOption(idx)}
-                    className={`flex min-h-[72px] items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition ${cardStyle}`}
+                    className={`flex min-h-[72px] items-center justify-between gap-3 rounded-lg border px-4 py-3 text-left transition-colors ${cardStyle}`}
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-3">
                       <span
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border font-[family-name:var(--font-jetbrains)] text-xs font-bold ${badgeStyle}`}
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border font-[family-name:var(--font-jetbrains)] text-xs font-bold ${badgeStyle}`}
                       >
                         {opt.label}
                       </span>
-                      <div className="min-w-0 flex-1 overflow-x-auto py-0.5 text-slate-100">
+                      <div className="min-w-0 flex-1 overflow-x-auto py-0.5 text-zinc-100">
                         <MathFormula latex={opt.latex} />
                       </div>
                     </div>
@@ -940,14 +996,14 @@ function QuizEngineInner() {
 
             {stage === "options" && (
               <div className="mt-3 flex items-center justify-between gap-2 text-xs">
-                <span className="text-slate-500">
-                  Press <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-300">1–4</kbd> or <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-300">A–D</kbd>
+                <span className="text-zinc-500">
+                  Press <kbd className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-zinc-300">1–4</kbd> or <kbd className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-zinc-300">A–D</kbd>
                 </span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={handleMarkWrong}
-                    className="inline-flex items-center gap-1 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-1.5 font-medium text-rose-300 hover:bg-rose-500/20"
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-1.5 font-medium text-rose-300 transition-colors hover:bg-rose-500/20 cursor-pointer"
                   >
                     <XCircle className="h-3.5 w-3.5" />
                     Mark it Wrong
@@ -955,7 +1011,7 @@ function QuizEngineInner() {
                   <button
                     type="button"
                     onClick={() => void handleSkipQuestion()}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-medium text-slate-300 hover:text-white"
+                    className="inline-flex items-center gap-1 rounded-lg border border-white/[0.1] bg-[#0c0c0e] px-3 py-1.5 font-medium text-zinc-300 transition-colors hover:text-white cursor-pointer"
                   >
                     Skip
                     <SkipForward className="h-3.5 w-3.5" />
@@ -968,12 +1024,12 @@ function QuizEngineInner() {
 
         {/* STAGE 3: INSTANT DIRECT ANSWER CARD */}
         {stage === "revealed" && (
-          <div className="animate-reveal mt-6 overflow-hidden rounded-xl border border-slate-700/80 bg-slate-950/90">
+          <div className="animate-reveal mt-6 overflow-hidden rounded-lg border border-white/[0.1] bg-[#0c0c0e]">
             <div
               className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs font-semibold ${
                 lastOutcome === "correct"
-                  ? "border-b border-emerald-500/25 bg-emerald-500/12 text-emerald-300"
-                  : "border-b border-rose-500/25 bg-rose-500/12 text-rose-200"
+                  ? "border-b border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
+                  : "border-b border-rose-500/25 bg-rose-500/10 text-rose-200"
               }`}
             >
               <div className="flex items-center gap-2">
@@ -989,7 +1045,7 @@ function QuizEngineInner() {
                   </>
                 ) : lastOutcome === "timeout" ? (
                   <>
-                    <AlertTriangle className="h-4 w-4 text-amber-400" />
+                    <AlertTriangle className="h-4 w-4 text-[#e2a93b]" />
                     <span>Time up — review the direct answer below.</span>
                   </>
                 ) : (
@@ -1018,10 +1074,10 @@ function QuizEngineInner() {
                     : "md:col-span-12"
                 }
               >
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
                   Real Formula Answer
                 </div>
-                <div className="mt-2 rounded-xl border border-emerald-500/25 bg-emerald-950/20 px-4 py-3 text-emerald-200">
+                <div className="mt-2 rounded-lg border border-emerald-500/25 bg-emerald-950/15 px-4 py-3 text-emerald-100">
                   <MathFormula
                     latex={currentQuestion.formula.correctFormulaLatex}
                     displayMode
@@ -1029,8 +1085,8 @@ function QuizEngineInner() {
                 </div>
 
                 {currentQuestion.formula.conditionNote && (
-                  <div className="mt-3 flex items-start gap-2 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2.5 text-xs leading-relaxed text-slate-300">
-                    <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" />
+                  <div className="mt-3 flex items-start gap-2 rounded-lg border border-white/[0.07] bg-[#111114] px-3 py-2.5 text-xs leading-relaxed text-zinc-300">
+                    <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-400" />
                     <span>
                       <RichMathText text={currentQuestion.formula.conditionNote} />
                     </span>
@@ -1040,13 +1096,13 @@ function QuizEngineInner() {
 
               {currentQuestion.formula.croppedImage && (
                 <div className="md:col-span-5">
-                  <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
                     <span className="flex items-center gap-1.5">
-                      <FileImage className="h-3.5 w-3.5 text-indigo-400" />
+                      <FileImage className="h-3.5 w-3.5 text-[#e2a93b]" />
                       Eduniti Sheet Snippet
                     </span>
                     {currentQuestion.formula.sourcePage && (
-                      <span className="font-[family-name:var(--font-jetbrains)] text-[10px] text-slate-500">
+                      <span className="font-[family-name:var(--font-jetbrains)] text-[10px] text-zinc-500">
                         p.{currentQuestion.formula.sourcePage}
                       </span>
                     )}
@@ -1059,7 +1115,7 @@ function QuizEngineInner() {
                         caption: `${currentQuestion.formula.chapter} — ${currentQuestion.formula.topic}`,
                       })
                     }
-                    className="group relative mt-2 block w-full overflow-hidden rounded-xl border border-slate-700 bg-white p-1.5 transition hover:border-indigo-400"
+                    className="group relative mt-2 block w-full overflow-hidden rounded-lg border border-white/[0.15] bg-white p-1.5 transition hover:border-amber-400/70 cursor-pointer"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -1067,7 +1123,7 @@ function QuizEngineInner() {
                       alt={currentQuestion.formula.topic}
                       className="mx-auto max-h-40 w-full object-contain"
                     />
-                    <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-slate-900/85 px-2 py-0.5 text-[10px] font-medium text-white opacity-85 group-hover:opacity-100">
+                    <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded bg-zinc-900/90 px-2 py-0.5 text-[10px] font-medium text-white opacity-85 group-hover:opacity-100">
                       <ZoomIn className="h-3 w-3" />
                       Zoom
                     </span>
@@ -1076,14 +1132,14 @@ function QuizEngineInner() {
               )}
             </div>
 
-            <div className="flex items-center justify-between border-t border-slate-800/80 bg-slate-900/60 px-4 py-3">
-              <span className="text-xs text-slate-500">
-                Press <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-300">Enter</kbd> or <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-300">Space</kbd>
+            <div className="flex items-center justify-between border-t border-white/[0.08] bg-[#111114] px-4 py-3">
+              <span className="text-xs text-zinc-500">
+                Press <kbd className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-zinc-300">Enter</kbd> or <kbd className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-zinc-300">Space</kbd>
               </span>
               <button
                 type="button"
                 onClick={() => void handleAdvanceNext()}
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-5 py-2 text-sm font-semibold text-white transition hover:bg-indigo-400"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#f4f1ea] px-5 py-2 text-sm font-semibold text-[#09090b] transition-colors hover:bg-white cursor-pointer"
               >
                 {currentIdx + 1 >= questions.length
                   ? "Finish Session"
@@ -1104,16 +1160,22 @@ function QuizEngineInner() {
   );
 }
 
+function QuizRouteWrapper() {
+  const searchParams = useSearchParams();
+  const key = searchParams.toString();
+  return <QuizEngineInner key={key} />;
+}
+
 export default function QuizPage() {
   return (
     <Suspense
       fallback={
         <div className="mx-auto max-w-3xl px-4 py-12">
-          <div className="h-72 animate-pulse rounded-2xl border border-slate-800 bg-[#0f1522]" />
+          <div className="h-72 animate-pulse rounded-xl border border-white/[0.08] bg-[#111114]" />
         </div>
       }
     >
-      <QuizEngineInner />
+      <QuizRouteWrapper />
     </Suspense>
   );
 }

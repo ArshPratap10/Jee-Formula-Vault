@@ -5,21 +5,17 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
-  Atom,
   BookMarked,
   Crop,
-  Flame,
   LayoutGrid,
   ShieldAlert,
-  Sparkles,
 } from "lucide-react";
-import { db, ensureDatabaseSeeded, isFormulaMastered } from "@/lib/db";
-import { useHydrated, useStreakMeta } from "@/lib/hooks";
+import { db, ensureDatabaseSeeded } from "@/lib/db";
+import { useHydrated } from "@/lib/hooks";
 
 export function Navbar() {
   const pathname = usePathname();
   const mounted = useHydrated();
-  const streak = useStreakMeta();
 
   useEffect(() => {
     void ensureDatabaseSeeded();
@@ -31,55 +27,73 @@ export function Navbar() {
     []
   );
 
-  const totalCount = formulas?.length ?? 0;
-  const masteredCount = formulas?.filter(isFormulaMastered).length ?? 0;
   const mistakeCount = formulas?.filter((f) => f.inMistakeVault).length ?? 0;
 
   const navLinks = [
-    { href: "/", label: "Chapters", icon: LayoutGrid },
+    {
+      href: "/",
+      label: "Chapters",
+      icon: LayoutGrid,
+      match: (p: string) => p === "/" || p.startsWith("/chapter"),
+    },
     {
       href: "/vault",
-      label: "Formula Vault",
+      label: "Vault",
       icon: BookMarked,
       badge: mistakeCount > 0 ? mistakeCount : undefined,
+      match: (p: string) => p.startsWith("/vault"),
     },
-    { href: "/scan", label: "Custom Crop", icon: Crop },
+    {
+      href: "/scan",
+      label: "Crop Sheet",
+      icon: Crop,
+      match: (p: string) => p.startsWith("/scan"),
+    },
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#080b12]/90 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#09090b]/92 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <div className="flex items-center gap-6">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-400 ring-1 ring-indigo-500/30">
-              <Atom className="h-4 w-4" />
-            </div>
-            <span className="font-[family-name:var(--font-space)] text-sm font-bold tracking-tight text-white sm:text-base">
-              JEE Formula Vault
+        <div className="flex items-center gap-8">
+          <Link
+            href="/"
+            className="group flex items-center gap-2.5 cursor-pointer"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-5 w-5 text-[#e2a93b] transition-transform duration-200 group-hover:rotate-12"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+              <ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(30 12 12)" />
+              <ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(-30 12 12)" />
+            </svg>
+            <span className="font-[family-name:var(--font-serif)] text-lg font-medium tracking-tight text-[#f4f4f0]">
+              Formula Vault
             </span>
           </Link>
 
-          <nav className="hidden items-center gap-1 rounded-xl bg-slate-900/90 p-1 ring-1 ring-slate-800/80 sm:flex">
+          <nav className="hidden items-center gap-1 sm:flex">
             {navLinks.map((item) => {
               const Icon = item.icon;
-              const isActive =
-                item.href === "/"
-                  ? pathname === "/"
-                  : pathname.startsWith(item.href);
+              const isActive = item.match(pathname);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors duration-150 cursor-pointer ${
                     isActive
-                      ? "bg-slate-800 text-white shadow-sm"
-                      : "text-slate-400 hover:text-slate-200"
+                      ? "bg-white/[0.09] text-white"
+                      : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
                   <span>{item.label}</span>
                   {item.badge !== undefined && (
-                    <span className="rounded-full bg-rose-500/20 px-1.5 py-0.2 font-[family-name:var(--font-jetbrains)] text-[10px] font-semibold text-rose-300">
+                    <span className="ml-0.5 rounded-full bg-rose-500/20 px-1.5 py-0.2 font-[family-name:var(--font-jetbrains)] text-[10px] font-semibold text-rose-300 tabular-nums">
                       {item.badge}
                     </span>
                   )}
@@ -90,54 +104,35 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-2">
-          {mounted && (
-            <>
-              <div className="hidden items-center gap-1.5 rounded-lg bg-slate-900/80 px-2.5 py-1 text-xs text-slate-300 ring-1 ring-slate-800 md:flex">
-                <Flame className="h-3.5 w-3.5 text-amber-400" />
-                <span className="font-[family-name:var(--font-jetbrains)]">
-                  {streak.streakDays}d
-                </span>
-              </div>
-              <div className="hidden items-center gap-1.5 rounded-lg bg-slate-900/80 px-2.5 py-1 text-xs text-slate-300 ring-1 ring-slate-800 md:flex">
-                <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
-                <span className="font-[family-name:var(--font-jetbrains)]">
-                  {masteredCount}/{totalCount}
-                </span>
-              </div>
-              {mistakeCount > 0 && (
-                <Link
-                  href="/quiz?mode=mistakes&length=all&timer=0"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500/15 px-2.5 py-1 text-xs font-semibold text-rose-300 ring-1 ring-rose-500/30 transition hover:bg-rose-500/25"
-                >
-                  <ShieldAlert className="h-3.5 w-3.5" />
-                  <span>Mistakes ({mistakeCount})</span>
-                </Link>
-              )}
-            </>
+          {mounted && mistakeCount > 0 && (
+            <Link
+              href="/quiz?mode=mistakes&length=all&timer=0"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-200 transition-colors hover:bg-rose-500/20 cursor-pointer"
+            >
+              <ShieldAlert className="h-3.5 w-3.5 text-rose-400" />
+              <span className="tabular-nums">Drill Mistakes ({mistakeCount})</span>
+            </Link>
           )}
         </div>
       </div>
 
       {/* Mobile Nav */}
-      <div className="flex items-center justify-around border-t border-slate-800/70 bg-slate-950/80 px-2 py-1.5 sm:hidden">
+      <div className="flex items-center justify-around border-t border-white/[0.06] bg-[#09090b] px-2 py-1.5 sm:hidden">
         {navLinks.map((item) => {
           const Icon = item.icon;
-          const isActive =
-            item.href === "/"
-              ? pathname === "/"
-              : pathname.startsWith(item.href);
+          const isActive = item.match(pathname);
           return (
             <Link
               key={item.href}
               href={item.href}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium ${
-                isActive ? "bg-slate-800 text-white" : "text-slate-400"
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                isActive ? "bg-white/[0.09] text-white" : "text-zinc-400"
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
               <span>{item.label}</span>
               {item.badge !== undefined && (
-                <span className="rounded-full bg-rose-500/20 px-1.5 text-[10px] text-rose-300">
+                <span className="rounded-full bg-rose-500/20 px-1.5 text-[10px] text-rose-300 tabular-nums">
                   {item.badge}
                 </span>
               )}

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import {
-  Space_Grotesk,
+  Newsreader,
   Plus_Jakarta_Sans,
   JetBrains_Mono,
 } from "next/font/google";
@@ -8,14 +8,15 @@ import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 import { VaultProvider } from "@/components/VaultProvider";
 
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-space",
+const newsreader = Newsreader({
+  variable: "--font-serif",
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  weight: ["400", "500", "600"],
+  style: ["normal", "italic"],
 });
 
 const plusJakarta = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
+  variable: "--font-sans",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
 });
@@ -29,7 +30,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "JEE Formula Vault — Eduniti Physics Active Recall",
   description:
-    "Rapid JEE Physics formula active-recall revision across all Class 11th & 12th chapters with instant answer reveal, cropped sheet verification, and Mistake Vault.",
+    "Rapid JEE Physics formula active-recall revision across all Class 11th & 12th chapters with instant answer reveal, full chapter sheets, and Mistake Vault.",
 };
 
 export default function RootLayout({
@@ -40,9 +41,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${spaceGrotesk.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} dark h-full antialiased`}
+      className={`${newsreader.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} dark h-full antialiased`}
     >
-      <body className="bg-academic-canvas flex min-h-full flex-col font-[family-name:var(--font-jakarta)] text-slate-100 selection:bg-indigo-500/30 selection:text-indigo-100">
+      <body className="bg-obsidian-canvas flex min-h-full flex-col font-[family-name:var(--font-sans)] text-zinc-100 selection:bg-amber-400/25 selection:text-amber-100">
         <VaultProvider>
           <Navbar />
           <main className="flex-1">{children}</main>
