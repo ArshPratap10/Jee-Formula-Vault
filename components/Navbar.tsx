@@ -7,18 +7,21 @@ import { useLiveQuery } from "dexie-react-hooks";
 import {
   BookMarked,
   Crop,
+  FlaskConical,
   LayoutGrid,
   ShieldAlert,
 } from "lucide-react";
-import { db, ensureDatabaseSeeded } from "@/lib/db";
+import { db, ensureDatabaseSeeded, ensureOrganicSeeded } from "@/lib/db";
 import { useHydrated } from "@/lib/hooks";
 
 export function Navbar() {
   const pathname = usePathname();
   const mounted = useHydrated();
+  const isOrganicRoute = pathname.startsWith("/organic");
 
   useEffect(() => {
     void ensureDatabaseSeeded();
+    void ensureOrganicSeeded();
   }, []);
 
   const formulas = useLiveQuery(
@@ -27,25 +30,52 @@ export function Navbar() {
     []
   );
 
-  const mistakeCount = formulas?.filter((f) => f.inMistakeVault).length ?? 0;
+  const organicQuestions = useLiveQuery(
+    async () => (mounted ? db.organicQuestions.toArray() : []),
+    [mounted],
+    []
+  );
+
+  const physicsMistakeCount =
+    formulas?.filter((f) => f.inMistakeVault).length ?? 0;
+  const organicMistakeCount =
+    organicQuestions?.filter((q) => q.inMistakeVault).length ?? 0;
+
+  const activeMistakeCount = isOrganicRoute
+    ? organicMistakeCount
+    : physicsMistakeCount;
+  const activeMistakeHref = isOrganicRoute
+    ? "/organic/quiz?mode=mistakes&length=all&timer=0"
+    : "/quiz?mode=mistakes&length=all&timer=0";
 
   const navLinks = [
     {
       href: "/",
-      label: "Chapters",
+      label: "Physics",
+      mobileLabel: "Physics",
       icon: LayoutGrid,
       match: (p: string) => p === "/" || p.startsWith("/chapter"),
     },
     {
+      href: "/organic",
+      label: "Organic Chem",
+      mobileLabel: "Organic",
+      icon: FlaskConical,
+      badge: organicMistakeCount > 0 ? organicMistakeCount : undefined,
+      match: (p: string) => p.startsWith("/organic"),
+    },
+    {
       href: "/vault",
       label: "Vault",
+      mobileLabel: "Vault",
       icon: BookMarked,
-      badge: mistakeCount > 0 ? mistakeCount : undefined,
+      badge: physicsMistakeCount > 0 ? physicsMistakeCount : undefined,
       match: (p: string) => p.startsWith("/vault"),
     },
     {
       href: "/scan",
       label: "Crop Sheet",
+      mobileLabel: "Crop",
       icon: Crop,
       match: (p: string) => p.startsWith("/scan"),
     },
@@ -104,20 +134,22 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-2">
-          {mounted && mistakeCount > 0 && (
+          {mounted && activeMistakeCount > 0 && (
             <Link
-              href="/quiz?mode=mistakes&length=all&timer=0"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-200 transition-colors hover:bg-rose-500/20 cursor-pointer"
+              href={activeMistakeHref}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 py-1.5 text-xs font-medium text-rose-200 transition-colors hover:bg-rose-500/20 sm:px-3 cursor-pointer"
             >
               <ShieldAlert className="h-3.5 w-3.5 text-rose-400" />
-              <span className="tabular-nums">Drill Mistakes ({mistakeCount})</span>
+              <span className="tabular-nums">
+                Mistakes ({activeMistakeCount})
+              </span>
             </Link>
           )}
         </div>
       </div>
 
       {/* Mobile Nav */}
-      <div className="flex items-center justify-around border-t border-white/[0.06] bg-[#09090b] px-2 py-1.5 sm:hidden">
+      <div className="grid grid-cols-4 gap-1 border-t border-white/[0.06] bg-[#09090b] px-1.5 py-1.5 sm:hidden">
         {navLinks.map((item) => {
           const Icon = item.icon;
           const isActive = item.match(pathname);
@@ -125,17 +157,20 @@ export function Navbar() {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer ${
+              className={`flex items-center justify-center gap-1 rounded-lg px-1 py-1.5 text-[11px] font-medium cursor-pointer ${
                 isActive ? "bg-white/[0.09] text-white" : "text-zinc-400"
               }`}
             >
-              <Icon className="h-3.5 w-3.5" />
-              <span>{item.label}</span>
-              {item.badge !== undefined && (
-                <span className="rounded-full bg-rose-500/20 px-1.5 text-[10px] text-rose-300 tabular-nums">
-                  {item.badge}
-                </span>
-              )}
+              <span className="relative shrink-0">
+                <Icon className="h-3.5 w-3.5" />
+                {item.badge !== undefined && (
+                  <span
+                    className="absolute -right-1 -top-0.5 h-1.5 w-1.5 rounded-full bg-rose-400"
+                    aria-label={`${item.badge} mistakes`}
+                  />
+                )}
+              </span>
+              <span>{item.mobileLabel}</span>
             </Link>
           );
         })}

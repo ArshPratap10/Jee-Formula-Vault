@@ -73,3 +73,35 @@ export interface UserStreakMeta {
   lastPracticeDate: string | null; // YYYY-MM-DD local date
   todayCount: number;
 }
+
+export type OrganicDifficulty = "Tricky" | "JEE PYQ" | "Trap";
+
+export interface OrganicOption {
+  text: string;
+  structureId?: string;
+}
+
+export interface OrganicQuestionItem {
+  id: string;
+  chapter: string;
+  topic: string;
+  slideRef?: string;
+  title: string;
+  question: string;
+  questionStructureId?: string;
+  reactionEquation?: string;
+  correctOption: OrganicOption;
+  distractors: [OrganicOption, OrganicOption, OrganicOption];
+  mechanismNote: string;
+  trapNote: string;
+  difficulty: OrganicDifficulty;
+  starred: boolean;
+  timesSeen: number;
+  timesCorrect: number;
+  correctStreak: number;
+  mistakeCount: number;
+  inMistakeVault: boolean;
+  lastAttemptAt?: number;
+  createdAt: number;
+  isDefaultSample?: boolean;
+}

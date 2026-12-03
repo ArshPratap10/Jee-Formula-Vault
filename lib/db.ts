@@ -1,9 +1,16 @@
 import Dexie, { type Table } from "dexie";
+import {
+  ORGANIC_SAMPLE_QUESTIONS,
+  ORGANIC_SEED_VERSION,
+} from "@/lib/organicData";
 import { SAMPLE_FORMULAS, SAMPLE_SEED_VERSION } from "@/lib/sampleData";
 import type {
   ClassLevel,
   ExtractedFormulaDraft,
   FormulaItem,
+  OrganicDifficulty,
+  OrganicOption,
+  OrganicQuestionItem,
   QuizSessionRecord,
   SheetPageRecord,
   UserStreakMeta,
@@ -19,6 +26,7 @@ class JeeFormulaVaultDB extends Dexie {
   sheets!: Table<SheetPageRecord, string>;
   quizSessions!: Table<QuizSessionRecord, string>;
   meta!: Table<MetaEntry, string>;
+  organicQuestions!: Table<OrganicQuestionItem, string>;
 
   constructor() {
     super("jee-formula-vault-db");
@@ -28,6 +36,15 @@ class JeeFormulaVaultDB extends Dexie {
       sheets: "id, name, pageNumber, createdAt",
       quizSessions: "id, mode, completedAt",
       meta: "key",
+    });
+    this.version(2).stores({
+      formulas:
+        "id, chapter, classLevel, starred, inMistakeVault, lastAttemptAt, createdAt",
+      sheets: "id, name, pageNumber, createdAt",
+      quizSessions: "id, mode, completedAt",
+      meta: "key",
+      organicQuestions:
+        "id, chapter, topic, starred, inMistakeVault, lastAttemptAt, createdAt",
     });
   }
 }
@@ -290,4 +307,190 @@ export async function restoreFormulas(items: FormulaItem[]): Promise<void> {
   if (items.length === 0) return;
   await db.formulas.bulkPut(items);
   window.dispatchEvent(new Event("jfv-stats-updated"));
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Organic Chemistry Revision Store Helpers
+// ═══════════════════════════════════════════════════════════════
+
+export function isOrganicMastered(item: OrganicQuestionItem): boolean {
+  if (item.inMistakeVault) return false;
+  if (item.correctStreak >= 2) return true;
+  return item.timesSeen >= 1 && item.timesCorrect >= 1 && item.mistakeCount === 0;
+}
+
+let organicSeedPromise: Promise<void> | null = null;
+
+export async function ensureOrganicSeeded(): Promise<void> {
+  if (typeof window === "undefined") return;
+  if (organicSeedPromise) return organicSeedPromise;
+
+  organicSeedPromise = (async () => {
+    try {
+      const existingVersion = await db.meta.get("organicSeedVersion");
+      const currentCount = await db.organicQuestions.count();
+
+      if (currentCount === 0) {
+        await db.organicQuestions.bulkPut(ORGANIC_SAMPLE_QUESTIONS);
+        await db.meta.put({
+          key: "organicSeedVersion",
+          value: ORGANIC_SEED_VERSION,
+        });
+        return;
+      }
+
+      if (existingVersion?.value !== ORGANIC_SEED_VERSION) {
+        const allExisting = await db.organicQuestions.toArray();
+        const statsById = new Map(
+          allExisting.map((q) => [
+            q.id,
+            {
+              starred: q.starred,
+              timesSeen: q.timesSeen,
+              timesCorrect: q.timesCorrect,
+              correctStreak: q.correctStreak,
+              mistakeCount: q.mistakeCount,
+              inMistakeVault: q.inMistakeVault,
+              lastAttemptAt: q.lastAttemptAt,
+            },
+          ])
+        );
+        const oldSampleIds = allExisting
+          .filter((q) => q.isDefaultSample !== false)
+          .map((q) => q.id);
+        if (oldSampleIds.length > 0) {
+          await db.organicQuestions.bulkDelete(oldSampleIds);
+        }
+        const merged = ORGANIC_SAMPLE_QUESTIONS.map((sample) => {
+          const prev = statsById.get(sample.id);
+          return prev ? { ...sample, ...prev } : sample;
+        });
+        await db.organicQuestions.bulkPut(merged);
+        await db.meta.put({
+          key: "organicSeedVersion",
+          value: ORGANIC_SEED_VERSION,
+        });
+      }
+    } catch (err) {
+      console.error("Failed seeding organic chemistry deck:", err);
+    }
+  })();
+
+  return organicSeedPromise;
+}
+
+export async function recordOrganicAttempt(
+  questionId: string,
+  isCorrect: boolean
+): Promise<OrganicQuestionItem | undefined> {
+  const item = await db.organicQuestions.get(questionId);
+  if (!item) return undefined;
+
+  const now = Date.now();
+  const nextStreak = isCorrect ? (item.correctStreak || 0) + 1 : 0;
+  const nextInMistakeVault = !isCorrect
+    ? true
+    : item.inMistakeVault
+    ? nextStreak < 2
+    : false;
+
+  const updated: OrganicQuestionItem = {
+    ...item,
+    timesSeen: (item.timesSeen || 0) + 1,
+    timesCorrect: (item.timesCorrect || 0) + (isCorrect ? 1 : 0),
+    correctStreak: nextStreak,
+    mistakeCount: (item.mistakeCount || 0) + (isCorrect ? 0 : 1),
+    inMistakeVault: nextInMistakeVault,
+    lastAttemptAt: now,
+  };
+
+  await db.organicQuestions.put(updated);
+  bumpPracticeStreak(1);
+  return updated;
+}
+
+export async function toggleOrganicStar(questionId: string): Promise<boolean> {
+  const item = await db.organicQuestions.get(questionId);
+  if (!item) return false;
+  const nextStarred = !item.starred;
+  await db.organicQuestions.update(questionId, { starred: nextStarred });
+  return nextStarred;
+}
+
+export interface NewOrganicQuestionInput {
+  chapter: string;
+  topic: string;
+  title: string;
+  question: string;
+  reactionEquation?: string;
+  correctText: string;
+  distractorsText: [string, string, string];
+  mechanismNote: string;
+  trapNote: string;
+  difficulty?: OrganicDifficulty;
+}
+
+export async function addCustomOrganicQuestion(
+  input: NewOrganicQuestionInput
+): Promise<OrganicQuestionItem> {
+  const now = Date.now();
+  const item: OrganicQuestionItem = {
+    id: `oc-custom-${now}-${Math.random().toString(36).slice(2, 7)}`,
+    chapter: input.chapter.trim() || "Custom Organic",
+    topic: input.topic.trim() || "Reaction & Mechanism",
+    title: input.title.trim() || "Custom OC Question",
+    question: input.question.trim(),
+    reactionEquation: input.reactionEquation?.trim() || undefined,
+    correctOption: { text: input.correctText.trim() } satisfies OrganicOption,
+    distractors: [
+      { text: input.distractorsText[0].trim() },
+      { text: input.distractorsText[1].trim() },
+      { text: input.distractorsText[2].trim() },
+    ],
+    mechanismNote: input.mechanismNote.trim(),
+    trapNote: input.trapNote.trim(),
+    difficulty: input.difficulty || "Tricky",
+    starred: false,
+    timesSeen: 0,
+    timesCorrect: 0,
+    correctStreak: 0,
+    mistakeCount: 0,
+    inMistakeVault: false,
+    createdAt: now,
+    isDefaultSample: false,
+  };
+
+  await db.organicQuestions.put(item);
+  window.dispatchEvent(new Event("jfv-stats-updated"));
+  return item;
+}
+
+export async function deleteOrganicQuestions(ids: string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  await db.organicQuestions.bulkDelete(ids);
+  window.dispatchEvent(new Event("jfv-stats-updated"));
+  return ids.length;
+}
+
+export async function restoreDefaultOrganicDeck(): Promise<number> {
+  const existingMap = new Map(
+    (await db.organicQuestions.toArray()).map((q) => [q.id, q])
+  );
+  let restored = 0;
+  const toPut: OrganicQuestionItem[] = [];
+  for (const sample of ORGANIC_SAMPLE_QUESTIONS) {
+    if (!existingMap.has(sample.id)) {
+      toPut.push(sample);
+      restored++;
+    }
+  }
+  if (toPut.length > 0) {
+    await db.organicQuestions.bulkPut(toPut);
+  }
+  await db.meta.put({
+    key: "organicSeedVersion",
+    value: ORGANIC_SEED_VERSION,
+  });
+  window.dispatchEvent(new Event("jfv-stats-updated"));
+  return restored;
 }
