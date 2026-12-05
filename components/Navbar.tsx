@@ -5,23 +5,31 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
+  Atom,
   BookMarked,
   Crop,
   FlaskConical,
   LayoutGrid,
   ShieldAlert,
 } from "lucide-react";
-import { db, ensureDatabaseSeeded, ensureOrganicSeeded } from "@/lib/db";
+import {
+  db,
+  ensureDatabaseSeeded,
+  ensureInorganicSeeded,
+  ensureOrganicSeeded,
+} from "@/lib/db";
 import { useHydrated } from "@/lib/hooks";
 
 export function Navbar() {
   const pathname = usePathname();
   const mounted = useHydrated();
   const isOrganicRoute = pathname.startsWith("/organic");
+  const isInorganicRoute = pathname.startsWith("/inorganic");
 
   useEffect(() => {
     void ensureDatabaseSeeded();
     void ensureOrganicSeeded();
+    void ensureInorganicSeeded();
   }, []);
 
   const formulas = useLiveQuery(
@@ -36,15 +44,27 @@ export function Navbar() {
     []
   );
 
+  const inorganicQuestions = useLiveQuery(
+    async () => (mounted ? db.inorganicQuestions.toArray() : []),
+    [mounted],
+    []
+  );
+
   const physicsMistakeCount =
     formulas?.filter((f) => f.inMistakeVault).length ?? 0;
   const organicMistakeCount =
     organicQuestions?.filter((q) => q.inMistakeVault).length ?? 0;
+  const inorganicMistakeCount =
+    inorganicQuestions?.filter((q) => q.inMistakeVault).length ?? 0;
 
-  const activeMistakeCount = isOrganicRoute
+  const activeMistakeCount = isInorganicRoute
+    ? inorganicMistakeCount
+    : isOrganicRoute
     ? organicMistakeCount
     : physicsMistakeCount;
-  const activeMistakeHref = isOrganicRoute
+  const activeMistakeHref = isInorganicRoute
+    ? "/inorganic/quiz?mode=mistakes&length=all&timer=0"
+    : isOrganicRoute
     ? "/organic/quiz?mode=mistakes&length=all&timer=0"
     : "/quiz?mode=mistakes&length=all&timer=0";
 
@@ -58,11 +78,19 @@ export function Navbar() {
     },
     {
       href: "/organic",
-      label: "Organic Chem",
+      label: "Organic",
       mobileLabel: "Organic",
       icon: FlaskConical,
       badge: organicMistakeCount > 0 ? organicMistakeCount : undefined,
       match: (p: string) => p.startsWith("/organic"),
+    },
+    {
+      href: "/inorganic",
+      label: "Inorganic",
+      mobileLabel: "IOC",
+      icon: Atom,
+      badge: inorganicMistakeCount > 0 ? inorganicMistakeCount : undefined,
+      match: (p: string) => p.startsWith("/inorganic"),
     },
     {
       href: "/vault",
@@ -149,7 +177,7 @@ export function Navbar() {
       </div>
 
       {/* Mobile Nav */}
-      <div className="grid grid-cols-4 gap-1 border-t border-white/[0.06] bg-[#09090b] px-1.5 py-1.5 sm:hidden">
+      <div className="grid grid-cols-5 gap-1 border-t border-white/[0.06] bg-[#09090b] px-1.5 py-1 sm:hidden">
         {navLinks.map((item) => {
           const Icon = item.icon;
           const isActive = item.match(pathname);
@@ -157,7 +185,7 @@ export function Navbar() {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex items-center justify-center gap-1 rounded-lg px-1 py-1.5 text-[11px] font-medium cursor-pointer ${
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[10px] font-medium cursor-pointer ${
                 isActive ? "bg-white/[0.09] text-white" : "text-zinc-400"
               }`}
             >

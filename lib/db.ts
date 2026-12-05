@@ -1,5 +1,9 @@
 import Dexie, { type Table } from "dexie";
 import {
+  INORGANIC_SAMPLE_QUESTIONS,
+  INORGANIC_SEED_VERSION,
+} from "@/lib/inorganicData";
+import {
   ORGANIC_SAMPLE_QUESTIONS,
   ORGANIC_SEED_VERSION,
 } from "@/lib/organicData";
@@ -8,6 +12,8 @@ import type {
   ClassLevel,
   ExtractedFormulaDraft,
   FormulaItem,
+  InorganicDifficulty,
+  InorganicQuestionItem,
   OrganicDifficulty,
   OrganicOption,
   OrganicQuestionItem,
@@ -27,6 +33,7 @@ class JeeFormulaVaultDB extends Dexie {
   quizSessions!: Table<QuizSessionRecord, string>;
   meta!: Table<MetaEntry, string>;
   organicQuestions!: Table<OrganicQuestionItem, string>;
+  inorganicQuestions!: Table<InorganicQuestionItem, string>;
 
   constructor() {
     super("jee-formula-vault-db");
@@ -44,6 +51,17 @@ class JeeFormulaVaultDB extends Dexie {
       quizSessions: "id, mode, completedAt",
       meta: "key",
       organicQuestions:
+        "id, chapter, topic, starred, inMistakeVault, lastAttemptAt, createdAt",
+    });
+    this.version(3).stores({
+      formulas:
+        "id, chapter, classLevel, starred, inMistakeVault, lastAttemptAt, createdAt",
+      sheets: "id, name, pageNumber, createdAt",
+      quizSessions: "id, mode, completedAt",
+      meta: "key",
+      organicQuestions:
+        "id, chapter, topic, starred, inMistakeVault, lastAttemptAt, createdAt",
+      inorganicQuestions:
         "id, chapter, topic, starred, inMistakeVault, lastAttemptAt, createdAt",
     });
   }
@@ -490,6 +508,192 @@ export async function restoreDefaultOrganicDeck(): Promise<number> {
   await db.meta.put({
     key: "organicSeedVersion",
     value: ORGANIC_SEED_VERSION,
+  });
+  window.dispatchEvent(new Event("jfv-stats-updated"));
+  return restored;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Inorganic Chemistry (IOC) Revision Store Helpers
+// ═══════════════════════════════════════════════════════════════
+
+export function isInorganicMastered(item: InorganicQuestionItem): boolean {
+  if (item.inMistakeVault) return false;
+  if (item.correctStreak >= 2) return true;
+  return item.timesSeen >= 1 && item.timesCorrect >= 1 && item.mistakeCount === 0;
+}
+
+let inorganicSeedPromise: Promise<void> | null = null;
+
+export async function ensureInorganicSeeded(): Promise<void> {
+  if (typeof window === "undefined") return;
+  if (inorganicSeedPromise) return inorganicSeedPromise;
+
+  inorganicSeedPromise = (async () => {
+    try {
+      const existingVersion = await db.meta.get("inorganicSeedVersion");
+      const currentCount = await db.inorganicQuestions.count();
+
+      if (currentCount === 0) {
+        await db.inorganicQuestions.bulkPut(INORGANIC_SAMPLE_QUESTIONS);
+        await db.meta.put({
+          key: "inorganicSeedVersion",
+          value: INORGANIC_SEED_VERSION,
+        });
+        return;
+      }
+
+      if (existingVersion?.value !== INORGANIC_SEED_VERSION) {
+        const allExisting = await db.inorganicQuestions.toArray();
+        const statsById = new Map(
+          allExisting.map((q) => [
+            q.id,
+            {
+              starred: q.starred,
+              timesSeen: q.timesSeen,
+              timesCorrect: q.timesCorrect,
+              correctStreak: q.correctStreak,
+              mistakeCount: q.mistakeCount,
+              inMistakeVault: q.inMistakeVault,
+              lastAttemptAt: q.lastAttemptAt,
+            },
+          ])
+        );
+        const oldSampleIds = allExisting
+          .filter((q) => q.isDefaultSample !== false)
+          .map((q) => q.id);
+        if (oldSampleIds.length > 0) {
+          await db.inorganicQuestions.bulkDelete(oldSampleIds);
+        }
+        const merged = INORGANIC_SAMPLE_QUESTIONS.map((sample) => {
+          const prev = statsById.get(sample.id);
+          return prev ? { ...sample, ...prev } : sample;
+        });
+        await db.inorganicQuestions.bulkPut(merged);
+        await db.meta.put({
+          key: "inorganicSeedVersion",
+          value: INORGANIC_SEED_VERSION,
+        });
+      }
+    } catch (err) {
+      console.error("Failed seeding inorganic chemistry deck:", err);
+    }
+  })();
+
+  return inorganicSeedPromise;
+}
+
+export async function recordInorganicAttempt(
+  questionId: string,
+  isCorrect: boolean
+): Promise<InorganicQuestionItem | undefined> {
+  const item = await db.inorganicQuestions.get(questionId);
+  if (!item) return undefined;
+
+  const now = Date.now();
+  const nextStreak = isCorrect ? (item.correctStreak || 0) + 1 : 0;
+  const nextInMistakeVault = !isCorrect
+    ? true
+    : item.inMistakeVault
+    ? nextStreak < 2
+    : false;
+
+  const updated: InorganicQuestionItem = {
+    ...item,
+    timesSeen: (item.timesSeen || 0) + 1,
+    timesCorrect: (item.timesCorrect || 0) + (isCorrect ? 1 : 0),
+    correctStreak: nextStreak,
+    mistakeCount: (item.mistakeCount || 0) + (isCorrect ? 0 : 1),
+    inMistakeVault: nextInMistakeVault,
+    lastAttemptAt: now,
+  };
+
+  await db.inorganicQuestions.put(updated);
+  bumpPracticeStreak(1);
+  return updated;
+}
+
+export async function toggleInorganicStar(questionId: string): Promise<boolean> {
+  const item = await db.inorganicQuestions.get(questionId);
+  if (!item) return false;
+  const nextStarred = !item.starred;
+  await db.inorganicQuestions.update(questionId, { starred: nextStarred });
+  return nextStarred;
+}
+
+export interface NewInorganicQuestionInput {
+  chapter: string;
+  topic: string;
+  title: string;
+  question: string;
+  trendSummary?: string;
+  correctOption: string;
+  distractors: [string, string, string];
+  explanationNote: string;
+  trapNote: string;
+  difficulty?: InorganicDifficulty;
+}
+
+export async function addCustomInorganicQuestion(
+  input: NewInorganicQuestionInput
+): Promise<InorganicQuestionItem> {
+  const now = Date.now();
+  const item: InorganicQuestionItem = {
+    id: `ioc-custom-${now}-${Math.random().toString(36).slice(2, 7)}`,
+    chapter: input.chapter.trim() || "Custom Inorganic",
+    topic: input.topic.trim() || "Trends & Exceptions",
+    title: input.title.trim() || "Custom IOC Question",
+    question: input.question.trim(),
+    trendSummary: input.trendSummary?.trim() || undefined,
+    correctOption: input.correctOption.trim(),
+    distractors: [
+      input.distractors[0].trim(),
+      input.distractors[1].trim(),
+      input.distractors[2].trim(),
+    ],
+    explanationNote: input.explanationNote.trim(),
+    trapNote: input.trapNote.trim(),
+    difficulty: input.difficulty || "Tricky",
+    starred: false,
+    timesSeen: 0,
+    timesCorrect: 0,
+    correctStreak: 0,
+    mistakeCount: 0,
+    inMistakeVault: false,
+    createdAt: now,
+    isDefaultSample: false,
+  };
+
+  await db.inorganicQuestions.put(item);
+  window.dispatchEvent(new Event("jfv-stats-updated"));
+  return item;
+}
+
+export async function deleteInorganicQuestions(ids: string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  await db.inorganicQuestions.bulkDelete(ids);
+  window.dispatchEvent(new Event("jfv-stats-updated"));
+  return ids.length;
+}
+
+export async function restoreDefaultInorganicDeck(): Promise<number> {
+  const existingMap = new Map(
+    (await db.inorganicQuestions.toArray()).map((q) => [q.id, q])
+  );
+  let restored = 0;
+  const toPut: InorganicQuestionItem[] = [];
+  for (const sample of INORGANIC_SAMPLE_QUESTIONS) {
+    if (!existingMap.has(sample.id)) {
+      toPut.push(sample);
+      restored++;
+    }
+  }
+  if (toPut.length > 0) {
+    await db.inorganicQuestions.bulkPut(toPut);
+  }
+  await db.meta.put({
+    key: "inorganicSeedVersion",
+    value: INORGANIC_SEED_VERSION,
   });
   window.dispatchEvent(new Event("jfv-stats-updated"));
   return restored;

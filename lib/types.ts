@@ -105,3 +105,29 @@ export interface OrganicQuestionItem {
   createdAt: number;
   isDefaultSample?: boolean;
 }
+
+export type InorganicDifficulty = "Tricky" | "JEE PYQ" | "Trap";
+
+export interface InorganicQuestionItem {
+  id: string;
+  chapter: string;
+  topic: string;
+  pageRef?: string;
+  title: string;
+  question: string;
+  trendSummary?: string;
+  correctOption: string;
+  distractors: [string, string, string];
+  explanationNote: string;
+  trapNote: string;
+  difficulty: InorganicDifficulty;
+  starred: boolean;
+  timesSeen: number;
+  timesCorrect: number;
+  correctStreak: number;
+  mistakeCount: number;
+  inMistakeVault: boolean;
+  lastAttemptAt?: number;
+  createdAt: number;
+  isDefaultSample?: boolean;
+}
