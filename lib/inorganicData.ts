@@ -1,9 +1,14 @@
 import type { InorganicQuestionItem } from "@/lib/types";
+import {
+  CH2_DF_BLOCK_QUESTIONS,
+  INORGANIC_CH2_TOPICS,
+} from "@/lib/inorganicCh2Data";
 
-export const INORGANIC_SEED_VERSION = "ioc-ch1-periodicity-v1";
+export const INORGANIC_SEED_VERSION = "ioc-ch2-dfblock-v1";
 
 export const INORGANIC_CHAPTER_ORDER: string[] = [
   "Ch 1: Periodicity in Properties",
+  "Ch 2: d and f Block Elements",
 ];
 
 export const INORGANIC_TOPIC_ORDER: string[] = [
@@ -13,6 +18,7 @@ export const INORGANIC_TOPIC_ORDER: string[] = [
   "Electron Gain Enthalpy",
   "Electronegativity & Bonding",
   "Oxides, Hydroxides & Reactivity",
+  ...INORGANIC_CH2_TOPICS,
 ];
 
 const BASE_TIME = 1764900000000;
@@ -883,8 +889,8 @@ const RAW_INORGANIC_QUESTIONS: SeedInput[] = [
   },
 ];
 
-export const INORGANIC_SAMPLE_QUESTIONS: InorganicQuestionItem[] =
-  RAW_INORGANIC_QUESTIONS.map((item, idx) => ({
+export const INORGANIC_SAMPLE_QUESTIONS: InorganicQuestionItem[] = [
+  ...RAW_INORGANIC_QUESTIONS.map((item, idx) => ({
     ...item,
     starred: false,
     timesSeen: 0,
@@ -894,4 +900,6 @@ export const INORGANIC_SAMPLE_QUESTIONS: InorganicQuestionItem[] =
     inMistakeVault: false,
     createdAt: BASE_TIME + idx,
     isDefaultSample: true,
-  }));
+  })),
+  ...CH2_DF_BLOCK_QUESTIONS,
+];

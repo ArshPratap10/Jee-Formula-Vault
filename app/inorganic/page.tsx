@@ -37,7 +37,10 @@ import {
   toggleInorganicStar,
 } from "@/lib/db";
 import { useHydrated } from "@/lib/hooks";
-import { INORGANIC_TOPIC_ORDER } from "@/lib/inorganicData";
+import {
+  INORGANIC_CHAPTER_ORDER,
+  INORGANIC_TOPIC_ORDER,
+} from "@/lib/inorganicData";
 import type { InorganicDifficulty } from "@/lib/types";
 
 type QuizLengthOption = "10" | "20" | "all";
@@ -97,8 +100,19 @@ export default function InorganicPage() {
   const chapters = useMemo(() => {
     const set = new Set<string>();
     for (const q of allQuestions || []) set.add(q.chapter);
-    return Array.from(set);
+    const orderMap = new Map(INORGANIC_CHAPTER_ORDER.map((c, i) => [c, i]));
+    return Array.from(set).sort((a, b) => {
+      const ia = orderMap.get(a) ?? 999;
+      const ib = orderMap.get(b) ?? 999;
+      return ia !== ib ? ia - ib : a.localeCompare(b);
+    });
   }, [allQuestions]);
+
+  const handleSelectChapter = (chapter: string) => {
+    setSelectedChapter(chapter);
+    setSelectedTopic("All");
+    setQuizTopics([]);
+  };
 
   const topicsWithCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -204,8 +218,8 @@ export default function InorganicPage() {
     const added = await restoreDefaultInorganicDeck();
     setRestoreMsg(
       added > 0
-        ? `Restored ${added} Inorganic Chemistry cards from Chapter 1.`
-        : "All Chapter 1 Inorganic Chemistry cards are already present."
+        ? `Restored ${added} Inorganic Chemistry cards across all seeded chapters.`
+        : "All seeded Inorganic Chemistry cards are already present."
     );
     window.setTimeout(() => setRestoreMsg(null), 4000);
   };
@@ -253,11 +267,11 @@ export default function InorganicPage() {
               Inorganic Chemistry &middot; Trends &amp; Exceptions Drill
             </p>
             <h1 className="mt-1.5 font-[family-name:var(--font-serif)] text-2xl font-medium tracking-tight text-[#f4f4f0] sm:text-4xl">
-              Periodicity, Orders &amp; Active Recall
+              IOC Trends, d &amp; f Block &amp; Active Recall
             </h1>
             <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-zinc-400 sm:text-sm">
-              Built from your IOC Chapter 1 notes (Periodicity in Properties).
-              Every MCQ uses look-alike inequality flips and exception traps.
+              Built from your IOC notes (Ch 1 Periodicity &amp; Ch 2 d and f Block).
+              Every MCQ uses look-alike inequality flips, E&deg; traps, and exception swaps.
             </p>
           </div>
 
@@ -371,6 +385,40 @@ export default function InorganicPage() {
           )}
         </div>
 
+        {chapters.length > 1 && (
+          <div className="mt-2.5 flex gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
+            <button
+              type="button"
+              onClick={() => handleSelectChapter("All")}
+              className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                selectedChapter === "All"
+                  ? "border-[#e2a93b]/60 bg-[#e2a93b]/15 text-[#f4d084]"
+                  : "border-white/[0.08] bg-[#0c0c0e] text-zinc-400 hover:border-white/[0.16] hover:text-zinc-200"
+              }`}
+            >
+              All Chapters ({totalCount})
+            </button>
+            {chapters.map((ch) => {
+              const chCount = (allQuestions || []).filter((q) => q.chapter === ch).length;
+              const active = selectedChapter === ch;
+              return (
+                <button
+                  key={ch}
+                  type="button"
+                  onClick={() => handleSelectChapter(ch)}
+                  className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? "border-[#e2a93b]/60 bg-[#e2a93b]/15 text-[#f4d084]"
+                      : "border-white/[0.08] bg-[#0c0c0e] text-zinc-400 hover:border-white/[0.16] hover:text-zinc-200"
+                  }`}
+                >
+                  {ch} ({chCount})
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         <div className="mt-2.5 flex gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
           {topicsWithCounts.map(([topic, count]) => {
             const active = quizTopics.includes(topic);
@@ -481,16 +529,13 @@ export default function InorganicPage() {
       <section className="mt-6">
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="font-[family-name:var(--font-serif)] text-xl font-medium text-[#f4f4f0]">
-            Periodicity &amp; Exceptions Revision Sheet
+            IOC Trends &amp; Exceptions Revision Sheet
           </h2>
           <div className="flex flex-wrap items-center gap-2">
             {chapters.length > 1 && (
               <select
                 value={selectedChapter}
-                onChange={(e) => {
-                  setSelectedChapter(e.target.value);
-                  setSelectedTopic("All");
-                }}
+                onChange={(e) => handleSelectChapter(e.target.value)}
                 className="rounded-lg border border-white/[0.1] bg-[#111114] px-2.5 py-1.5 text-xs text-zinc-200 cursor-pointer"
               >
                 <option value="All">All Chapters</option>
