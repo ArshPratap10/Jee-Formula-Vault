@@ -42,7 +42,7 @@ import {
 import { useHydrated } from "@/lib/hooks";
 import { PHYSICAL_CHEM_CHAPTER_ORDER } from "@/lib/physicalChemData";
 import { CHAPTER_ORDER } from "@/lib/sampleData";
-import type { FormulaItem } from "@/lib/types";
+import type { FormulaContentKind, FormulaItem } from "@/lib/types";
 
 const OPTION_LETTERS = ["A", "B", "C", "D"] as const;
 
@@ -50,6 +50,7 @@ function ChapterSheetInner({ chapterName }: { chapterName: string }) {
   const mounted = useHydrated();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTopic, setSelectedTopic] = useState<string>("All");
+  const [kindFilter, setKindFilter] = useState<"all" | FormulaContentKind>("all");
   const [hideAnswers, setHideAnswers] = useState(false);
   const [revealedIds, setRevealedIds] = useState<Set<string>>(new Set());
   const [showOptions, setShowOptions] = useState(false);
@@ -98,16 +99,32 @@ function ChapterSheetInner({ chapterName }: { chapterName: string }) {
     return Array.from(counts.entries());
   }, [chapterFormulas]);
 
+  const kindCounts = useMemo(() => {
+    let formula = 0;
+    let graph = 0;
+    let concept = 0;
+    for (const f of chapterFormulas) {
+      const k = f.contentKind ?? "formula";
+      if (k === "graph") graph += 1;
+      else if (k === "concept") concept += 1;
+      else formula += 1;
+    }
+    return { formula, graph, concept };
+  }, [chapterFormulas]);
+
   const filteredFormulas = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return chapterFormulas.filter((f) => {
+      if (kindFilter !== "all" && (f.contentKind ?? "formula") !== kindFilter) {
+        return false;
+      }
       if (selectedTopic !== "All" && f.topic !== selectedTopic) return false;
       if (!q) return true;
       return `${f.topic} ${f.question} ${f.conditionNote}`
         .toLowerCase()
         .includes(q);
     });
-  }, [chapterFormulas, searchQuery, selectedTopic]);
+  }, [chapterFormulas, kindFilter, searchQuery, selectedTopic]);
 
   const isPhysicalChem =
     (chapterFormulas[0]?.subject ?? "Physics") === "Physical Chemistry";
@@ -433,6 +450,41 @@ function ChapterSheetInner({ chapterName }: { chapterName: string }) {
           </div>
         </div>
       </div>
+
+      {/* Content Kind Filter Strip (Formulas / Graphs / Concepts) */}
+      {(kindCounts.graph > 0 || kindCounts.concept > 0) && (
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { id: "all", label: `All (${chapterFormulas.length})` },
+              { id: "formula", label: `Formulas (${kindCounts.formula})` },
+              { id: "graph", label: `Graphs (${kindCounts.graph})` },
+              { id: "concept", label: `Concepts (${kindCounts.concept})` },
+            ] as Array<{ id: "all" | FormulaContentKind; label: string }>
+          )
+            .filter(
+              (chip) =>
+                chip.id === "all" ||
+                (chip.id === "formula" && kindCounts.formula > 0) ||
+                (chip.id === "graph" && kindCounts.graph > 0) ||
+                (chip.id === "concept" && kindCounts.concept > 0)
+            )
+            .map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setKindFilter(chip.id)}
+                className={`rounded-md px-2.5 py-1 font-[family-name:var(--font-jetbrains)] text-[11px] font-medium transition-colors cursor-pointer ${
+                  kindFilter === chip.id
+                    ? "border border-amber-400/50 bg-amber-400/15 text-amber-200"
+                    : "border border-white/[0.08] bg-[#111114] text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                {chip.label}
+              </button>
+            ))}
+        </div>
+      )}
 
       {/* Topic Filter Strip */}
       {topics.length > 1 && (

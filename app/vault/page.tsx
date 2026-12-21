@@ -436,6 +436,16 @@ function VaultBrowserInner({ initialTab }: { initialTab: string | null }) {
                       <span className="rounded-md bg-white/[0.05] px-2 py-0.5 font-[family-name:var(--font-jetbrains)] text-[10px] text-zinc-400">
                         {item.classLevel}
                       </span>
+                      {item.contentKind === "graph" && (
+                        <span className="rounded-md bg-amber-400/15 px-2 py-0.5 font-[family-name:var(--font-jetbrains)] text-[10px] font-medium text-[#e2a93b]">
+                          Graph
+                        </span>
+                      )}
+                      {item.contentKind === "concept" && (
+                        <span className="rounded-md bg-sky-500/15 px-2 py-0.5 font-[family-name:var(--font-jetbrains)] text-[10px] font-medium text-sky-300">
+                          Key Concept
+                        </span>
+                      )}
                       {item.inMistakeVault && (
                         <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/15 px-2 py-0.5 font-[family-name:var(--font-jetbrains)] text-[10px] font-semibold text-rose-300 tabular-nums">
                           <ShieldAlert className="h-3 w-3" />

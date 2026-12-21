@@ -1,7 +1,7 @@
 import rawPchemFormulas from "@/lib/pchemFormulas.json";
 import type { FormulaItem } from "@/lib/types";
 
-export const PHYSICAL_CHEM_SEED_VERSION = "pchem-v3-batch3";
+export const PHYSICAL_CHEM_SEED_VERSION = "pchem-v4-complete";
 
 export interface PhysicalChemChapterMeta {
   chapter: string;
