@@ -28,21 +28,25 @@ import {
   db,
   deleteFormulas,
   ensureDatabaseSeeded,
+  ensurePhysicalChemSeeded,
   restoreDefaultEdunitiDeck,
   restoreFormulas,
   toggleFormulaStar,
 } from "@/lib/db";
 import { useHydrated } from "@/lib/hooks";
+import { PHYSICAL_CHEM_CHAPTER_ORDER } from "@/lib/physicalChemData";
 import { CHAPTER_ORDER } from "@/lib/sampleData";
-import type { FormulaItem } from "@/lib/types";
+import type { FormulaItem, SubjectKind } from "@/lib/types";
 
 type VaultTab = "all" | "mistakes" | "starred";
+type SubjectFilter = "All" | SubjectKind;
 
 function VaultBrowserInner({ initialTab }: { initialTab: string | null }) {
   const mounted = useHydrated();
   const [tab, setTab] = useState<VaultTab>(
     initialTab === "mistakes" || initialTab === "starred" ? initialTab : "all"
   );
+  const [subjectFilter, setSubjectFilter] = useState<SubjectFilter>("All");
   const [selectedChapter, setSelectedChapter] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [hideFormulas, setHideFormulas] = useState(false);
@@ -58,6 +62,7 @@ function VaultBrowserInner({ initialTab }: { initialTab: string | null }) {
 
   useEffect(() => {
     void ensureDatabaseSeeded();
+    void ensurePhysicalChemSeeded();
   }, []);
 
   const formulas = useLiveQuery(
@@ -66,23 +71,37 @@ function VaultBrowserInner({ initialTab }: { initialTab: string | null }) {
     []
   );
 
+  const subjectScopedFormulas = useMemo(() => {
+    if (subjectFilter === "All") return formulas || [];
+    return (formulas || []).filter(
+      (f) => (f.subject ?? "Physics") === subjectFilter
+    );
+  }, [formulas, subjectFilter]);
+
   const chapters = useMemo(() => {
     const set = new Set<string>();
-    for (const f of formulas || []) set.add(f.chapter);
-    const orderMap = new Map(CHAPTER_ORDER.map((c, idx) => [c, idx]));
+    for (const f of subjectScopedFormulas) set.add(f.chapter);
+    const orderMap = new Map(
+      [...CHAPTER_ORDER, ...PHYSICAL_CHEM_CHAPTER_ORDER].map((c, idx) => [
+        c,
+        idx,
+      ])
+    );
     return Array.from(set).sort((a, b) => {
       const ia = orderMap.get(a) ?? 999;
       const ib = orderMap.get(b) ?? 999;
       return ia !== ib ? ia - ib : a.localeCompare(b);
     });
-  }, [formulas]);
+  }, [subjectScopedFormulas]);
 
-  const mistakeCount = formulas?.filter((f) => f.inMistakeVault).length ?? 0;
-  const starredCount = formulas?.filter((f) => f.starred).length ?? 0;
+  const mistakeCount = subjectScopedFormulas.filter(
+    (f) => f.inMistakeVault
+  ).length;
+  const starredCount = subjectScopedFormulas.filter((f) => f.starred).length;
 
   const filteredFormulas = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return (formulas || []).filter((f) => {
+    return subjectScopedFormulas.filter((f) => {
       if (tab === "mistakes" && !f.inMistakeVault) return false;
       if (tab === "starred" && !f.starred) return false;
       if (selectedChapter !== "All" && f.chapter !== selectedChapter) return false;
@@ -92,7 +111,14 @@ function VaultBrowserInner({ initialTab }: { initialTab: string | null }) {
       }
       return true;
     });
-  }, [formulas, searchQuery, selectedChapter, tab]);
+  }, [searchQuery, selectedChapter, subjectScopedFormulas, tab]);
+
+  const quizSubjectParam =
+    subjectFilter === "Physical Chemistry"
+      ? "&subject=physical"
+      : subjectFilter === "Physics"
+      ? "&subject=physics"
+      : "";
 
   const togglePeek = (id: string) => {
     setRevealedIds((prev) => {
@@ -166,7 +192,7 @@ function VaultBrowserInner({ initialTab }: { initialTab: string | null }) {
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href="/quiz?mode=mistakes&length=all&timer=0"
+            href={`/quiz?mode=mistakes${quizSubjectParam}&length=all&timer=0`}
             className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
               mistakeCount > 0
                 ? "bg-rose-500 text-white hover:bg-rose-400"
@@ -178,7 +204,7 @@ function VaultBrowserInner({ initialTab }: { initialTab: string | null }) {
           </Link>
 
           <Link
-            href="/quiz?mode=starred&length=all&timer=0"
+            href={`/quiz?mode=starred${quizSubjectParam}&length=all&timer=0`}
             className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
               starredCount > 0
                 ? "border-amber-400/40 bg-amber-400/12 text-amber-200 hover:bg-amber-400/20"
@@ -191,8 +217,31 @@ function VaultBrowserInner({ initialTab }: { initialTab: string | null }) {
         </div>
       </div>
 
+      {/* Subject Scope Filter */}
+      <div className="mt-5 flex flex-wrap items-center gap-1.5">
+        {(["All", "Physics", "Physical Chemistry"] as SubjectFilter[]).map(
+          (subj) => (
+            <button
+              key={subj}
+              type="button"
+              onClick={() => {
+                setSubjectFilter(subj);
+                setSelectedChapter("All");
+              }}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                subjectFilter === subj
+                  ? "border-amber-400/50 bg-amber-400/15 text-amber-200"
+                  : "border-white/[0.08] bg-[#111114] text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              {subj === "All" ? "All Subjects" : subj}
+            </button>
+          )
+        )}
+      </div>
+
       {/* Controls Row */}
-      <div className="mt-5 flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#111114] p-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="mt-3 flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#111114] p-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -203,7 +252,7 @@ function VaultBrowserInner({ initialTab }: { initialTab: string | null }) {
                 : "bg-[#0c0c0e] text-zinc-400 hover:text-zinc-100"
             }`}
           >
-            All Formulas ({formulas?.length ?? 0})
+            All Cards ({subjectScopedFormulas.length})
           </button>
           <button
             type="button"

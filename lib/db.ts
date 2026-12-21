@@ -7,6 +7,10 @@ import {
   ORGANIC_SAMPLE_QUESTIONS,
   ORGANIC_SEED_VERSION,
 } from "@/lib/organicData";
+import {
+  PHYSICAL_CHEM_FORMULAS,
+  PHYSICAL_CHEM_SEED_VERSION,
+} from "@/lib/physicalChemData";
 import { SAMPLE_FORMULAS, SAMPLE_SEED_VERSION } from "@/lib/sampleData";
 import type {
   ClassLevel,
@@ -153,6 +157,92 @@ export function bumpPracticeStreak(incrementQuestions = 1): UserStreakMeta {
 }
 
 let seedPromise: Promise<void> | null = null;
+let pchemSeedPromise: Promise<void> | null = null;
+
+export async function ensurePhysicalChemSeeded(): Promise<void> {
+  if (typeof window === "undefined") return;
+  if (pchemSeedPromise) return pchemSeedPromise;
+
+  pchemSeedPromise = (async () => {
+    try {
+      if (PHYSICAL_CHEM_FORMULAS.length === 0) return;
+      const existingVersion = await db.meta.get("physicalChemSeedVersion");
+      if (existingVersion?.value === PHYSICAL_CHEM_SEED_VERSION) return;
+
+      const allExisting = await db.formulas.toArray();
+      const statsById = new Map<
+        string,
+        Pick<
+          FormulaItem,
+          | "starred"
+          | "timesSeen"
+          | "timesCorrect"
+          | "correctStreak"
+          | "mistakeCount"
+          | "inMistakeVault"
+          | "lastAttemptAt"
+        >
+      >();
+      const statsByKey = new Map<
+        string,
+        Pick<
+          FormulaItem,
+          | "starred"
+          | "timesSeen"
+          | "timesCorrect"
+          | "correctStreak"
+          | "mistakeCount"
+          | "inMistakeVault"
+          | "lastAttemptAt"
+        >
+      >();
+
+      for (const f of allExisting) {
+        const stats = {
+          starred: f.starred,
+          timesSeen: f.timesSeen,
+          timesCorrect: f.timesCorrect,
+          correctStreak: f.correctStreak,
+          mistakeCount: f.mistakeCount,
+          inMistakeVault: f.inMistakeVault,
+          lastAttemptAt: f.lastAttemptAt,
+        };
+        statsById.set(f.id, stats);
+        if (!statsByKey.has(`${f.chapter}::${f.topic}`)) {
+          statsByKey.set(`${f.chapter}::${f.topic}`, stats);
+        }
+      }
+
+      const oldPchemIds = allExisting
+        .filter(
+          (f) => f.subject === "Physical Chemistry" && f.isDefaultSample !== false
+        )
+        .map((f) => f.id);
+      if (oldPchemIds.length > 0) {
+        await db.formulas.bulkDelete(oldPchemIds);
+      }
+
+      const merged = PHYSICAL_CHEM_FORMULAS.map((sample) => {
+        const prev =
+          statsById.get(sample.id) ||
+          statsByKey.get(`${sample.chapter}::${sample.topic}`);
+        return prev ? { ...sample, ...prev } : sample;
+      });
+
+      if (merged.length > 0) {
+        await db.formulas.bulkPut(merged);
+      }
+      await db.meta.put({
+        key: "physicalChemSeedVersion",
+        value: PHYSICAL_CHEM_SEED_VERSION,
+      });
+    } catch (err) {
+      console.error("Failed seeding Physical Chemistry deck:", err);
+    }
+  })();
+
+  return pchemSeedPromise;
+}
 
 export async function ensureDatabaseSeeded(): Promise<void> {
   if (typeof window === "undefined") return;
@@ -166,6 +256,7 @@ export async function ensureDatabaseSeeded(): Promise<void> {
       if (currentCount === 0) {
         await db.formulas.bulkPut(SAMPLE_FORMULAS);
         await db.meta.put({ key: "seedVersion", value: SAMPLE_SEED_VERSION });
+        await ensurePhysicalChemSeeded();
         return;
       }
 
@@ -186,7 +277,10 @@ export async function ensureDatabaseSeeded(): Promise<void> {
           ])
         );
         const oldSampleIds = allExisting
-          .filter((f) => f.isDefaultSample !== false)
+          .filter(
+            (f) =>
+              f.subject !== "Physical Chemistry" && f.isDefaultSample !== false
+          )
           .map((f) => f.id);
         if (oldSampleIds.length > 0) {
           await db.formulas.bulkDelete(oldSampleIds);
@@ -198,6 +292,8 @@ export async function ensureDatabaseSeeded(): Promise<void> {
         await db.formulas.bulkPut(mergedSamples);
         await db.meta.put({ key: "seedVersion", value: SAMPLE_SEED_VERSION });
       }
+
+      await ensurePhysicalChemSeeded();
     } catch (err) {
       console.error("Failed seeding formula vault:", err);
     }
@@ -212,7 +308,7 @@ export async function restoreDefaultEdunitiDeck(): Promise<number> {
   );
   let restored = 0;
   const toPut: FormulaItem[] = [];
-  for (const sample of SAMPLE_FORMULAS) {
+  for (const sample of [...SAMPLE_FORMULAS, ...PHYSICAL_CHEM_FORMULAS]) {
     if (!existingMap.has(sample.id)) {
       toPut.push(sample);
       restored++;
@@ -222,6 +318,12 @@ export async function restoreDefaultEdunitiDeck(): Promise<number> {
     await db.formulas.bulkPut(toPut);
   }
   await db.meta.put({ key: "seedVersion", value: SAMPLE_SEED_VERSION });
+  if (PHYSICAL_CHEM_FORMULAS.length > 0) {
+    await db.meta.put({
+      key: "physicalChemSeedVersion",
+      value: PHYSICAL_CHEM_SEED_VERSION,
+    });
+  }
   window.dispatchEvent(new Event("jfv-stats-updated"));
   return restored;
 }
@@ -257,6 +359,42 @@ export async function recordFormulaAttempt(
   return updated;
 }
 
+export async function applyBaselineFormulaAttempt(
+  baseline: FormulaItem,
+  isCorrect: boolean,
+  isFirstAttemptForSlot: boolean
+): Promise<FormulaItem | undefined> {
+  const live = await db.formulas.get(baseline.id);
+  const baseSeen = baseline.timesSeen || 0;
+  const baseCorrect = baseline.timesCorrect || 0;
+  const baseStreak = baseline.correctStreak || 0;
+  const baseMistakeCount = baseline.mistakeCount || 0;
+  const wasInMistake = Boolean(baseline.inMistakeVault);
+
+  const nextStreak = isCorrect ? baseStreak + 1 : 0;
+  const nextInMistakeVault = !isCorrect
+    ? true
+    : wasInMistake
+    ? nextStreak < 2
+    : false;
+
+  const updated: FormulaItem = {
+    ...(live ?? baseline),
+    timesSeen: baseSeen + 1,
+    timesCorrect: baseCorrect + (isCorrect ? 1 : 0),
+    correctStreak: nextStreak,
+    mistakeCount: baseMistakeCount + (isCorrect ? 0 : 1),
+    inMistakeVault: nextInMistakeVault,
+    lastAttemptAt: Date.now(),
+  };
+
+  await db.formulas.put(updated);
+  if (isFirstAttemptForSlot) {
+    bumpPracticeStreak(1);
+  }
+  return updated;
+}
+
 export async function toggleFormulaStar(formulaId: string): Promise<boolean> {
   const item = await db.formulas.get(formulaId);
   if (!item) return false;
@@ -276,6 +414,7 @@ export async function saveExtractedDrafts(
     id: `custom-${now}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
     chapter: d.chapter.trim() || "Custom Physics",
     classLevel: (d.classLevel || "Custom") as ClassLevel,
+    subject: d.subject ?? "Physics",
     topic: d.topic.trim() || "Formula Card",
     question: d.question.trim() || "Recall the formula from your uploaded sheet:",
     correctFormulaLatex: d.correctFormulaLatex.trim(),

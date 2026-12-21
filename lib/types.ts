@@ -1,9 +1,15 @@
 export type ClassLevel = "11th" | "12th" | "Custom";
 
+export type SubjectKind = "Physics" | "Physical Chemistry";
+
+export type FormulaContentKind = "formula" | "graph" | "concept";
+
 export interface FormulaItem {
   id: string;
   chapter: string;
   classLevel: ClassLevel;
+  subject?: SubjectKind;
+  contentKind?: FormulaContentKind;
   topic: string;
   question: string;
   correctFormulaLatex: string;
@@ -58,6 +64,7 @@ export interface ExtractedFormulaDraft {
   selected: boolean;
   chapter: string;
   classLevel: ClassLevel;
+  subject?: SubjectKind;
   topic: string;
   question: string;
   correctFormulaLatex: string;

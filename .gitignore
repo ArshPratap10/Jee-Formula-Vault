@@ -43,3 +43,6 @@ next-env.d.ts
 
 # large study slide decks
 *.pptx
+
+# temporary booklet page renders
+.tmp_*/

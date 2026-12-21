@@ -34,8 +34,13 @@ import {
   renderPdfPageToDataUrl,
   type PdfDocProxy,
 } from "@/lib/pdfUtils";
+import { PHYSICAL_CHEM_CHAPTER_ORDER } from "@/lib/physicalChemData";
 import { CHAPTER_ORDER } from "@/lib/sampleData";
-import type { ClassLevel, ExtractedFormulaDraft } from "@/lib/types";
+import type {
+  ClassLevel,
+  ExtractedFormulaDraft,
+  SubjectKind,
+} from "@/lib/types";
 
 interface LoadedPage {
   id: string;
@@ -60,6 +65,7 @@ export default function ScanPage() {
   const [pdfBusy, setPdfBusy] = useState(false);
 
   // Extraction & hints
+  const [subjectHint, setSubjectHint] = useState<SubjectKind>("Physics");
   const [chapterHint, setChapterHint] = useState<string>("");
   const [classHint, setClassHint] = useState<ClassLevel>("11th");
   const [isExtracting, setIsExtracting] = useState(false);
@@ -102,7 +108,10 @@ export default function ScanPage() {
   );
 
   const knownChapters = useMemo(() => {
-    const set = new Set<string>(CHAPTER_ORDER);
+    const set = new Set<string>([
+      ...CHAPTER_ORDER,
+      ...PHYSICAL_CHEM_CHAPTER_ORDER,
+    ]);
     for (const f of formulas || []) {
       set.add(f.chapter);
     }
@@ -315,8 +324,14 @@ export default function ScanPage() {
       const mapped: ExtractedFormulaDraft[] = incoming.map((item, idx) => ({
         tempId: `draft-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
         selected: true,
-        chapter: item.chapter || chapterHint || "Custom Physics",
+        chapter:
+          item.chapter ||
+          chapterHint ||
+          (subjectHint === "Physical Chemistry"
+            ? "Custom Physical Chemistry"
+            : "Custom Physics"),
         classLevel: item.classLevel || classHint,
+        subject: item.subject || subjectHint,
         topic: item.topic || "Extracted Formula",
         question: item.question || "Recall the physics formula:",
         correctFormulaLatex: item.correctFormulaLatex || "",
@@ -361,8 +376,13 @@ export default function ScanPage() {
     const blankDraft: ExtractedFormulaDraft = {
       tempId: `manual-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       selected: true,
-      chapter: chapterHint.trim() || "Rotational Motion",
+      chapter:
+        chapterHint.trim() ||
+        (subjectHint === "Physical Chemistry"
+          ? "Atomic Structure"
+          : "Rotational Motion"),
       classLevel: classHint,
+      subject: subjectHint,
       topic: "Cropped Formula Snippet",
       question: "Recall the formula shown for this topic:",
       correctFormulaLatex: "I = I_c + M d^2",
@@ -596,7 +616,20 @@ export default function ScanPage() {
         </div>
 
         {/* Chapter & Class Hint Row */}
-        <div className="mt-4 grid grid-cols-1 gap-3 border-t border-white/[0.08] pt-4 sm:grid-cols-3">
+        <div className="mt-4 grid grid-cols-1 gap-3 border-t border-white/[0.08] pt-4 sm:grid-cols-4">
+          <div>
+            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+              Subject
+            </label>
+            <select
+              value={subjectHint}
+              onChange={(e) => setSubjectHint(e.target.value as SubjectKind)}
+              className="mt-1 w-full rounded-lg border border-white/[0.1] bg-[#0c0c0e] px-3 py-2 text-xs text-zinc-100 focus:border-amber-400/50 focus:outline-none"
+            >
+              <option value="Physics">Physics</option>
+              <option value="Physical Chemistry">Physical Chemistry</option>
+            </select>
+          </div>
           <div>
             <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-400">
               Chapter Hint (Optional)

@@ -7,6 +7,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import {
   ArrowLeft,
   BookOpen,
+  Calculator,
   Check,
   CheckSquare,
   Columns2,
@@ -25,18 +26,21 @@ import {
   ZoomIn,
 } from "lucide-react";
 import { BulkRemoveBar } from "@/components/BulkRemoveBar";
+import { ConstantsDrawer } from "@/components/ConstantsDrawer";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { MathFormula, RichMathText } from "@/components/MathFormula";
 import {
   db,
   deleteFormulas,
   ensureDatabaseSeeded,
+  ensurePhysicalChemSeeded,
   isFormulaMastered,
   recordFormulaAttempt,
   restoreFormulas,
   toggleFormulaStar,
 } from "@/lib/db";
 import { useHydrated } from "@/lib/hooks";
+import { PHYSICAL_CHEM_CHAPTER_ORDER } from "@/lib/physicalChemData";
 import { CHAPTER_ORDER } from "@/lib/sampleData";
 import type { FormulaItem } from "@/lib/types";
 
@@ -60,9 +64,11 @@ function ChapterSheetInner({ chapterName }: { chapterName: string }) {
   >({});
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [deletedBackup, setDeletedBackup] = useState<FormulaItem[]>([]);
+  const [constantsOpen, setConstantsOpen] = useState(false);
 
   useEffect(() => {
     void ensureDatabaseSeeded();
+    void ensurePhysicalChemSeeded();
   }, []);
 
   const allFormulas = useLiveQuery(
@@ -103,7 +109,13 @@ function ChapterSheetInner({ chapterName }: { chapterName: string }) {
     });
   }, [chapterFormulas, searchQuery, selectedTopic]);
 
-  const chapterIndex = CHAPTER_ORDER.indexOf(chapterName);
+  const isPhysicalChem =
+    (chapterFormulas[0]?.subject ?? "Physics") === "Physical Chemistry";
+  const backHref = isPhysicalChem ? "/physical" : "/";
+  const backLabel = isPhysicalChem ? "Physical Chemistry" : "All Chapters";
+  const chapterIndex = isPhysicalChem
+    ? PHYSICAL_CHEM_CHAPTER_ORDER.indexOf(chapterName)
+    : CHAPTER_ORDER.indexOf(chapterName);
   const classLevel = chapterFormulas[0]?.classLevel ?? "11th";
   const masteredCount = chapterFormulas.filter(isFormulaMastered).length;
   const mistakeCount = chapterFormulas.filter((f) => f.inMistakeVault).length;
@@ -205,11 +217,11 @@ function ChapterSheetInner({ chapterName }: { chapterName: string }) {
       {/* Breadcrumb & Chapter Masthead */}
       <div>
         <Link
-          href="/"
+          href={backHref}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition-colors hover:text-zinc-100 cursor-pointer"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          All Chapters
+          {backLabel}
         </Link>
 
         <div className="mt-4 flex flex-col justify-between gap-5 border-b border-white/[0.08] pb-6 md:flex-row md:items-end">
@@ -224,6 +236,8 @@ function ChapterSheetInner({ chapterName }: { chapterName: string }) {
               <span className="uppercase tracking-widest text-zinc-400">
                 {classLevel === "Custom"
                   ? "Custom Sheet"
+                  : isPhysicalChem
+                  ? `Class ${classLevel} Physical Chemistry`
                   : `Class ${classLevel} Physics`}
               </span>
               <span className="text-zinc-700">&bull;</span>
@@ -344,6 +358,15 @@ function ChapterSheetInner({ chapterName }: { chapterName: string }) {
           >
             <List className="h-3.5 w-3.5" />
             {showOptions ? "Hide A-D Options" : "Show A-D Options"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setConstantsOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#09090b] px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:border-amber-400/50 hover:text-amber-200 cursor-pointer"
+          >
+            <Calculator className="h-3.5 w-3.5 text-[#e2a93b]" />
+            Constants
           </button>
 
           <button
@@ -500,6 +523,16 @@ function ChapterSheetInner({ chapterName }: { chapterName: string }) {
                     <span className="font-medium text-zinc-300">
                       {item.topic}
                     </span>
+                    {item.contentKind === "graph" && (
+                      <span className="rounded bg-amber-400/15 px-1.5 py-0.5 font-[family-name:var(--font-jetbrains)] text-[10px] font-medium text-[#e2a93b]">
+                        Graph
+                      </span>
+                    )}
+                    {item.contentKind === "concept" && (
+                      <span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-[family-name:var(--font-jetbrains)] text-[10px] font-medium text-sky-300">
+                        Key Concept
+                      </span>
+                    )}
                     {mastered && (
                       <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-[family-name:var(--font-jetbrains)] text-[10px] font-medium text-emerald-300">
                         Mastered
@@ -716,6 +749,11 @@ function ChapterSheetInner({ chapterName }: { chapterName: string }) {
         src={lightboxSrc?.src ?? null}
         caption={lightboxSrc?.caption}
         onClose={() => setLightboxSrc(null)}
+      />
+
+      <ConstantsDrawer
+        open={constantsOpen}
+        onClose={() => setConstantsOpen(false)}
       />
     </div>
   );

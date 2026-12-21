@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
   Atom,
+  Beaker,
   BookMarked,
   Crop,
   FlaskConical,
@@ -23,6 +24,7 @@ import { useHydrated } from "@/lib/hooks";
 export function Navbar() {
   const pathname = usePathname();
   const mounted = useHydrated();
+  const isPhysicalRoute = pathname.startsWith("/physical");
   const isOrganicRoute = pathname.startsWith("/organic");
   const isInorganicRoute = pathname.startsWith("/inorganic");
 
@@ -51,7 +53,13 @@ export function Navbar() {
   );
 
   const physicsMistakeCount =
-    formulas?.filter((f) => f.inMistakeVault).length ?? 0;
+    formulas?.filter(
+      (f) => (f.subject ?? "Physics") === "Physics" && f.inMistakeVault
+    ).length ?? 0;
+  const physicalMistakeCount =
+    formulas?.filter(
+      (f) => f.subject === "Physical Chemistry" && f.inMistakeVault
+    ).length ?? 0;
   const organicMistakeCount =
     organicQuestions?.filter((q) => q.inMistakeVault).length ?? 0;
   const inorganicMistakeCount =
@@ -61,12 +69,16 @@ export function Navbar() {
     ? inorganicMistakeCount
     : isOrganicRoute
     ? organicMistakeCount
+    : isPhysicalRoute
+    ? physicalMistakeCount
     : physicsMistakeCount;
   const activeMistakeHref = isInorganicRoute
     ? "/inorganic/quiz?mode=mistakes&length=all&timer=0"
     : isOrganicRoute
     ? "/organic/quiz?mode=mistakes&length=all&timer=0"
-    : "/quiz?mode=mistakes&length=all&timer=0";
+    : isPhysicalRoute
+    ? "/quiz?mode=mistakes&subject=physical&length=all&timer=0"
+    : "/quiz?mode=mistakes&subject=physics&length=all&timer=0";
 
   const navLinks = [
     {
@@ -74,7 +86,16 @@ export function Navbar() {
       label: "Physics",
       mobileLabel: "Physics",
       icon: LayoutGrid,
+      badge: physicsMistakeCount > 0 ? physicsMistakeCount : undefined,
       match: (p: string) => p === "/" || p.startsWith("/chapter"),
+    },
+    {
+      href: "/physical",
+      label: "Physical",
+      mobileLabel: "Physical",
+      icon: Beaker,
+      badge: physicalMistakeCount > 0 ? physicalMistakeCount : undefined,
+      match: (p: string) => p.startsWith("/physical"),
     },
     {
       href: "/organic",
@@ -97,7 +118,10 @@ export function Navbar() {
       label: "Vault",
       mobileLabel: "Vault",
       icon: BookMarked,
-      badge: physicsMistakeCount > 0 ? physicsMistakeCount : undefined,
+      badge:
+        physicsMistakeCount + physicalMistakeCount > 0
+          ? physicsMistakeCount + physicalMistakeCount
+          : undefined,
       match: (p: string) => p.startsWith("/vault"),
     },
     {
@@ -177,7 +201,7 @@ export function Navbar() {
       </div>
 
       {/* Mobile Nav */}
-      <div className="grid grid-cols-5 gap-1 border-t border-white/[0.06] bg-[#09090b] px-1.5 py-1 sm:hidden">
+      <div className="grid grid-cols-6 gap-0.5 border-t border-white/[0.06] bg-[#09090b] px-1 py-1 sm:hidden">
         {navLinks.map((item) => {
           const Icon = item.icon;
           const isActive = item.match(pathname);
@@ -185,7 +209,7 @@ export function Navbar() {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[10px] font-medium cursor-pointer ${
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1 text-[9.5px] font-medium cursor-pointer ${
                 isActive ? "bg-white/[0.09] text-white" : "text-zinc-400"
               }`}
             >

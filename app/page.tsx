@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
+  ArrowRight,
+  Beaker,
   BookOpen,
   CheckSquare,
   Clock,
@@ -43,10 +45,25 @@ export default function DashboardPage() {
     void ensureDatabaseSeeded();
   }, []);
 
-  const formulas = useLiveQuery(
+  const allFormulas = useLiveQuery(
     async () => (mounted ? db.formulas.toArray() : []),
     [mounted],
     []
+  );
+
+  const formulas = useMemo(
+    () =>
+      (allFormulas || []).filter(
+        (f) => (f.subject ?? "Physics") === "Physics"
+      ),
+    [allFormulas]
+  );
+
+  const physicalChemCount = useMemo(
+    () =>
+      (allFormulas || []).filter((f) => f.subject === "Physical Chemistry")
+        .length,
+    [allFormulas]
   );
 
   const sessions = useLiveQuery(
@@ -214,6 +231,7 @@ export default function DashboardPage() {
       timer: String(timerSeconds),
       mode: "mix",
       focus: mixFocus,
+      subject: "physics",
     });
     router.push(`/quiz?${params.toString()}`);
   };
@@ -242,6 +260,21 @@ export default function DashboardPage() {
             Click any chapter title to read all of its questions and formulas in
             one go, or launch a rapid active-recall drill.
           </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Link
+              href="/physical"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/25 bg-amber-400/[0.07] px-3 py-1.5 text-xs font-medium text-amber-200 transition-colors hover:border-amber-400/45 hover:bg-amber-400/[0.14] cursor-pointer"
+            >
+              <Beaker className="h-3.5 w-3.5 text-[#e2a93b]" />
+              <span>
+                Physical Chemistry Section
+                {mounted && physicalChemCount > 0
+                  ? ` (${physicalChemCount} cards)`
+                  : " (JEE Main 2027)"}
+              </span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </div>
 
         {/* Clean Single-Row Telemetry Strip */}
@@ -275,7 +308,7 @@ export default function DashboardPage() {
 
           {mounted && totalStarred > 0 && (
             <Link
-              href="/quiz?mode=starred&length=all&timer=0"
+              href="/quiz?mode=starred&subject=physics&length=all&timer=0"
               className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3.5 py-2.5 text-xs font-medium text-amber-200 transition-colors hover:bg-amber-400/20 cursor-pointer"
             >
               <Star className="h-3.5 w-3.5 fill-[#e2a93b] text-[#e2a93b]" />
@@ -285,7 +318,7 @@ export default function DashboardPage() {
 
           {mounted && totalMistakes > 0 && (
             <Link
-              href="/quiz?mode=mistakes&length=all&timer=0"
+              href="/quiz?mode=mistakes&subject=physics&length=all&timer=0"
               className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/12 px-3.5 py-2.5 text-xs font-medium text-rose-200 transition-colors hover:bg-rose-500/20 cursor-pointer"
             >
               <ShieldAlert className="h-3.5 w-3.5 text-rose-400" />
