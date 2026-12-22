@@ -939,6 +939,9 @@ function QuizEngineInner() {
   const correctOptIdx = currentQuestion.options.findIndex((o) => o.isCorrect);
   const isPhysicalCard =
     currentQuestion.formula.subject === "Physical Chemistry";
+  const hasWideOption = currentQuestion.options.some(
+    (opt) => opt.latex.length > 52 || opt.latex.includes("\\text{")
+  );
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6 lg:py-8">
@@ -1059,7 +1062,7 @@ function QuizEngineInner() {
             className={`flex flex-1 items-center gap-1 ${
               showAllToggleGrid
                 ? "flex-wrap"
-                : "overflow-x-auto py-0.5 [scrollbar-width:none]"
+                : "overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             }`}
           >
             {questions.map((q, idx) => {
@@ -1216,7 +1219,11 @@ function QuizEngineInner() {
             (currentSlot.outcome === "correct" ||
               currentSlot.outcome === "wrong"))) && (
           <div className="animate-reveal mt-6">
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div
+              className={`grid grid-cols-1 gap-2.5 ${
+                hasWideOption ? "" : "sm:grid-cols-2"
+              }`}
+            >
               {currentQuestion.options.map((opt, idx) => {
                 const isRevealed = currentSlot.stage === "revealed";
                 const isChosen = currentSlot.selectedIdx === idx;
@@ -1254,7 +1261,7 @@ function QuizEngineInner() {
                     type="button"
                     disabled={isRevealed}
                     onClick={() => handleSelectOption(idx)}
-                    className={`flex min-h-[72px] items-center justify-between gap-3 rounded-lg border px-4 py-3 text-left transition-colors ${cardStyle}`}
+                    className={`flex min-h-[60px] items-center justify-between gap-3 rounded-lg border px-4 py-3 text-left transition-colors ${cardStyle}`}
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-3">
                       <span
@@ -1262,7 +1269,7 @@ function QuizEngineInner() {
                       >
                         {opt.label}
                       </span>
-                      <div className="min-w-0 flex-1 overflow-x-auto py-0.5 text-zinc-100">
+                      <div className="min-w-0 flex-1 break-words py-0.5 text-zinc-100">
                         <MathFormula latex={opt.latex} />
                       </div>
                     </div>

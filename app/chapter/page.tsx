@@ -694,7 +694,15 @@ function ChapterSheetInner({ chapterName }: { chapterName: string }) {
 
                     {/* Optional MCQ Traps View */}
                     {showOptions && (
-                      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div
+                        className={`mt-3 grid grid-cols-1 gap-2 ${
+                          allOpts.some(
+                            (o) => o.length > 52 || o.includes("\\text{")
+                          )
+                            ? ""
+                            : "sm:grid-cols-2"
+                        }`}
+                      >
                         {allOpts.map((optLatex, oIdx) => (
                           <div
                             key={oIdx}
@@ -704,10 +712,10 @@ function ChapterSheetInner({ chapterName }: { chapterName: string }) {
                                 : "border-white/[0.06] bg-[#0c0c0e] text-zinc-300"
                             }`}
                           >
-                            <span className="font-[family-name:var(--font-jetbrains)] text-[10px] font-semibold text-zinc-500">
+                            <span className="shrink-0 font-[family-name:var(--font-jetbrains)] text-[10px] font-semibold text-zinc-500">
                               {OPTION_LETTERS[oIdx]}
                             </span>
-                            <div className="min-w-0 flex-1 overflow-x-auto">
+                            <div className="min-w-0 flex-1 break-words">
                               <MathFormula latex={optLatex} />
                             </div>
                           </div>

@@ -921,7 +921,7 @@ function InorganicQuizInner() {
                       >
                         {opt.label}
                       </span>
-                      <div className="min-w-0 flex-1 overflow-x-auto text-sm leading-relaxed text-zinc-100">
+                      <div className="min-w-0 flex-1 break-words text-sm leading-relaxed text-zinc-100">
                         <RichMathText text={opt.text} />
                       </div>
                     </div>

@@ -20,16 +20,49 @@ export function cleanLatexInput(raw: string): string {
   return trimmed;
 }
 
+function makeKatexWrappable(html: string): string {
+  const htmlIdx = html.indexOf('<span class="katex-html"');
+  if (htmlIdx === -1) return html;
+  const mathml = html.slice(0, htmlIdx);
+  let katexHtml = html.slice(htmlIdx);
+
+  // Convert non-breaking spaces inside top-level \text{...} into breakable spaces
+  katexHtml = katexHtml.replace(
+    /<span class="mord text"><span class="mord([^"]*)">([^<]*)<\/span><\/span>/g,
+    (_full, cls: string, textContent: string) =>
+      `<span class="mord text"><span class="mord${cls}">${textContent.replace(/\u00a0/g, " ")}</span></span>`
+  );
+
+  // Allow wrapping between top-level katex-base runs (relations, operators, equations)
+  katexHtml = katexHtml.replace(
+    /<\/span><span class="katex-base">/g,
+    '</span><wbr /><span class="katex-base">'
+  );
+
+  // Allow wrapping after commas/semicolons and \quad / \qquad spacing
+  katexHtml = katexHtml.replace(
+    /(<span class="mpunct">[,;]<\/span>(?:<span class="mspace"[^>]*><\/span>)*)/g,
+    "$1<wbr />"
+  );
+  katexHtml = katexHtml.replace(
+    /(<span class="mspace" style="margin-right:(?:1|2)em;"><\/span>)/g,
+    "$1<wbr />"
+  );
+
+  return mathml + katexHtml;
+}
+
 export function renderKatexSafe(latex: string, displayMode = false): string {
   const cleaned = cleanLatexInput(latex);
   if (!cleaned) return "";
   try {
-    return katex.renderToString(cleaned, {
+    const rendered = katex.renderToString(cleaned, {
       displayMode,
       throwOnError: false,
       strict: "ignore",
       trust: false,
     });
+    return makeKatexWrappable(rendered);
   } catch {
     return cleaned;
   }
@@ -47,7 +80,7 @@ export function MathFormula({
 
   return (
     <span
-      className={`inline-block max-w-full align-middle ${className}`}
+      className={`katex-wrap inline-block max-w-full align-middle ${className}`}
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );
